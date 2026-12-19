@@ -3,9 +3,18 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit,parse_qs,urlencode
 from urllib.request import Request,urlopen
-import datetime,json,re,mimetypes,webbrowser
+import datetime,json,re
 from functools import lru_cache
 ROOT=Path(__file__).parent
+def artwork(album):
+    src = album.get('picUrl') or ''
+    if src.startswith('//'):
+        src = 'https:' + src
+    u = urlsplit(src)
+    if u.scheme not in ('http', 'https') or not (u.hostname or '').endswith('.music.126.net'):
+        return ''
+    return 'https://' + u.hostname + u.path + '?param=800y800'
+
 @lru_cache(maxsize=100)
 def lookup(q):
     direct=re.search(r'album\?id=(\d+)',q)
@@ -17,7 +26,7 @@ def lookup(q):
     rows=[data['album']] if direct else data.get('result',{}).get('albums',[])
     result=[]
     for a in rows:
-        album=dict(title=a['name'],artist=a['artist']['name'],albumUrl='https://music.163.com/#/album?id='+str(a['id']),releaseDate='',tracks=[])
+        album=dict(title=a['name'],artist=a['artist']['name'],albumUrl='https://music.163.com/#/album?id='+str(a['id']),coverUrl=artwork(a),releaseDate='',tracks=[])
         if a.get('publishTime'):
             album['releaseDate']=str(datetime.datetime.fromtimestamp(a['publishTime']/1000,datetime.timezone(datetime.timedelta(hours=8))).date())
         if direct:

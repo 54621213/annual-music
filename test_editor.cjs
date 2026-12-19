@@ -78,3 +78,36 @@ assert.ok(body.children.at(-1).removed);
 assert.match(exported[0],/outchain\/player\?type=2/);
 new vm.Script(exported[0].split('<script>')[1].split('</script>')[0]);
 console.log('OK inline player, URL parsing, switching, stopping, preview and share page');
+
+const firstAlbum=context.window.CATALOG[0];
+assert.equal(context.window.CATALOG.length,10);
+assert.equal(new Set(context.window.CATALOG.map(a=>a.coverUrl)).size,10);
+for(const a of context.window.CATALOG){
+ assert.match(a.coverUrl,/^https:\/\/p\d+\.music\.126\.net\//);
+ assert.ok(!a.genre&&!a.category);
+}
+const legacy={...firstAlbum,coverUrl:'',genre:'独立流行'};
+const key='tingjian:2026:editor:2';
+saved.set(key,JSON.stringify([legacy]));
+const updated=boot();
+assert.ok(!updated.feature.outerHTML.includes(legacy.genre));
+assert.equal(updated.feature.children[0].children[0].src,firstAlbum.coverUrl);
+assert.equal(updated.rows.children[0].children[1].children[0].src,firstAlbum.coverUrl);
+updated.add.click();
+updated.choices.children.forEach((item,i)=>{
+ assert.equal(item.children[0].children[0].src,context.window.CATALOG[i].coverUrl);
+});
+updated.query.value='CigarHan';
+updated.search.onsubmit(ev);
+assert.equal(updated.choices.children.length,1);
+updated.choices.children[0].click();
+assert.equal(updated.editArt.children[0].children[0].src,firstAlbum.coverUrl);
+assert.equal(updated.genre.value,'');
+updated.genre.value='手动填写';
+updated.details.onsubmit(ev);
+const revised=boot();
+assert.match(revised.feature.outerHTML,/手动填写/);
+revised.share.click();
+assert.match(exported.at(-1),/<img/);
+assert.doesNotMatch(exported.at(-1),/linear-gradient/);
+console.log('OK official covers, search, editing, old drafts, custom labels and sharing');

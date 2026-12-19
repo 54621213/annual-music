@@ -4,13 +4,11 @@ window.CATALOG = [
     "title": "流水平静之前",
     "artist": "CigarHan",
     "releaseDate": "2026-11-06",
-    "genre": "独立流行",
-    "category": "indie",
     "trackTitle": "在流水平静之前",
+    "coverUrl": "https://p1.music.126.net/a7KUXU7kZLf9V3Y4IyEQtw==/109951174214797077.jpg?param=800y800",
     "albumUrl": "https://music.163.com/#/album?id=407503214",
     "trackUrl": "https://music.163.com/#/song?id=3454919966",
     "note": "今年想推荐的第一张专辑。先听第二首《在流水平静之前》，再从开场的《花城》一路听到最后的《静水》。",
-    "color": 0,
     "tracks": [
       {
         "title": "花城",
@@ -79,13 +77,11 @@ window.CATALOG = [
     "title": "安泊猜想",
     "artist": "许嵩",
     "releaseDate": "2026-06-16",
-    "genre": "华语流行",
-    "category": "pop",
     "trackTitle": "粗糙",
+    "coverUrl": "https://p1.music.126.net/K23SLth_R-gbroAN51_XIQ==/109951173390154569.jpg?param=800y800",
     "albumUrl": "https://music.163.com/#/album?id=381824526",
     "trackUrl": "https://music.163.com/#/song?id=3394038575",
     "note": "",
-    "color": 1,
     "tracks": [
       {
         "title": "粗糙",
@@ -148,13 +144,11 @@ window.CATALOG = [
     "title": "不擅生长的树",
     "artist": "房东的猫",
     "releaseDate": "2026-06-25",
-    "genre": "民谣",
-    "category": "folk",
     "trackTitle": "不擅生长的树",
+    "coverUrl": "https://p2.music.126.net/4_WWJJSmNBicnKbRzGjMEw==/109951173444248706.jpg?param=800y800",
     "albumUrl": "https://music.163.com/#/album?id=383188535",
     "trackUrl": "https://music.163.com/#/song?id=3408856810",
     "note": "",
-    "color": 2,
     "tracks": [
       {
         "title": "树人的梦境",
@@ -241,13 +235,11 @@ window.CATALOG = [
     "title": "SPACED [01]",
     "artist": "deca joins",
     "releaseDate": "2026-12-14",
-    "genre": "独立摇滚",
-    "category": "indie",
     "trackTitle": "Annual Opening",
+    "coverUrl": "https://p1.music.126.net/XzDrtR2AgAd0ZXAtZae2OQ==/109951174387099461.jpg?param=800y800",
     "albumUrl": "https://music.163.com/#/album?id=413315222",
     "trackUrl": "https://music.163.com/#/song?id=3468334413",
     "note": "",
-    "color": 3,
     "tracks": [
       {
         "title": "Annual Opening",
@@ -316,13 +308,11 @@ window.CATALOG = [
     "title": "人谣",
     "artist": "李雨",
     "releaseDate": "2026-12-16",
-    "genre": "民谣 / 唱作",
-    "category": "folk",
     "trackTitle": "人谣",
+    "coverUrl": "https://p2.music.126.net/rUyl5-C1a836i3uSaRDxjQ==/109951174300297067.jpg?param=800y800",
     "albumUrl": "https://music.163.com/#/album?id=410394994",
     "trackUrl": "https://music.163.com/#/song?id=3462468752",
     "note": "",
-    "color": 4,
     "tracks": [
       {
         "title": "沿途野餐的春游",
@@ -403,13 +393,11 @@ window.CATALOG = [
     "title": "声音的隐喻",
     "artist": "徐佳莹",
     "releaseDate": "2026-12-04",
-    "genre": "华语流行",
-    "category": "pop",
     "trackTitle": "声音的隐喻",
+    "coverUrl": "https://p2.music.126.net/vJEfAUNvznQsfRAWR10HXQ==/109951174391145268.jpg?param=800y800",
     "albumUrl": "https://music.163.com/#/album?id=413468783",
     "trackUrl": "https://music.163.com/#/song?id=3468651010",
     "note": "",
-    "color": 5,
     "tracks": [
       {
         "title": "燕子",
@@ -484,13 +472,11 @@ window.CATALOG = [
     "title": "怪物",
     "artist": "南西肯恩",
     "releaseDate": "2026-12-11",
-    "genre": "独立摇滚",
-    "category": "indie",
     "trackTitle": "怪物",
+    "coverUrl": "https://p2.music.126.net/NygE5tIhOy6HlCC48W3wLg==/109951174356910161.jpg?param=800y800",
     "albumUrl": "https://music.163.com/#/album?id=412373047",
     "trackUrl": "https://music.163.com/#/song?id=3466354254",
     "note": "",
-    "color": 6,
     "tracks": [
       {
         "title": "怪物",
@@ -553,13 +539,11 @@ window.CATALOG = [
     "title": "还想在平庸的生活拥抱你",
     "artist": "隔壁老樊",
     "releaseDate": "2026-12-07",
-    "genre": "民谣 / 流行",
-    "category": "folk",
     "trackTitle": "多想在平庸的生活拥抱你",
+    "coverUrl": "https://p2.music.126.net/Xdke_GQMgiXp4hGYhjXDIA==/109951174391267688.jpg?param=800y800",
     "albumUrl": "https://music.163.com/#/album?id=413475420",
     "trackUrl": "https://music.163.com/#/song?id=3468663014",
     "note": "",
-    "color": 7,
     "tracks": [
       {
         "title": "多想在平庸的生活拥抱你",
@@ -616,13 +600,11 @@ window.CATALOG = [
     "title": "还在",
     "artist": "岑宁儿",
     "releaseDate": "2026-12-06",
-    "genre": "唱作 / 独立",
-    "category": "indie",
     "trackTitle": "还在",
+    "coverUrl": "https://p2.music.126.net/TOlIpHX2uTPbvoGxCBL08A==/109951174346085218.jpg?param=800y800",
     "albumUrl": "https://music.163.com/#/album?id=411998905",
     "trackUrl": "https://music.163.com/#/song?id=3465631852",
     "note": "",
-    "color": 8,
     "tracks": [
       {
         "title": "Imagine You Gone - Piano",
@@ -697,13 +679,11 @@ window.CATALOG = [
     "title": "超人之子",
     "artist": "Hello Nico",
     "releaseDate": "2026-12-04",
-    "genre": "独立摇滚",
-    "category": "indie",
     "trackTitle": "我会想你",
+    "coverUrl": "https://p2.music.126.net/lNUwYMdfTNSWcgjpz2ylsQ==/109951174375649517.jpg?param=800y800",
     "albumUrl": "https://music.163.com/#/album?id=412861810",
     "trackUrl": "https://music.163.com/#/song?id=3467441338",
     "note": "",
-    "color": 9,
     "tracks": [
       {
         "title": "我会想你",
