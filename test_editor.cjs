@@ -199,6 +199,7 @@ async function verifyLookup(){
  await again.file.onchange({target:{files:[{text:async()=>JSON.stringify(data)}]}});
  const restored=boot();
  assert.equal(restored.rows.children[1].children[2].children[2]['data-preview'],fixtures[1].previewUrl);
+ context.setTimeout=setTimeout;
  const netSearch=context.musicSearch(false);
  const netAlbum={title:'云端选辑',artist:'某歌手',albumUrl:'https://music.163.com/#/album?id=98765',tracks:[]};
  const calls=[];
@@ -239,8 +240,9 @@ async function verifyLookup(){
  const only=[];
  context.fetch=async u=>{only.push(u);throw Error('offline')};
  await assert.rejects(offlineSearch.albums('断网搜索','netease',()=>assert.fail()));
- assert.equal(only.length,1);
- assert.ok(!only[0].includes('itunes.apple.com'));
+ assert.equal(only.length,2);
+ assert.equal(new Set(only.map(u=>new URL(u).hostname)).size,2);
+ assert.ok(only.every(u=>!u.includes('itunes.apple.com')));
  console.log('OK NetEase priority, provider selection, track IDs, Apple Music fallback and restoration');
 }
 verifyLookup().then(checkAlbum).catch(e=>{console.error(e);process.exitCode=1});
@@ -295,9 +297,9 @@ function checkDesign(){
  console.log('OK text, ink, backups, aspect ratio, fit, scaling and pagination');
 }
 checkDesign();
-async function checkSocial(){
+async function checkSocial(site){
  const ui={},calls=[],visitor=new Map();
- const ctx={location:{hostname:'54621213.github.io'},crypto:require('node:crypto').webcrypto,AbortSignal,
+ const ctx={location:{hostname:new URL(site).hostname},crypto:require('node:crypto').webcrypto,AbortSignal,
   document:{getElementById:id=>ui[id]??=new Tag('div'),addEventListener(){}},setInterval(){},
   navigator:{share:async()=>{throw {name:'AbortError'}}},
   localStorage:{getItem:k=>visitor.get(k),setItem:(k,v)=>visitor.set(k,v)}};
@@ -316,7 +318,6 @@ async function checkSocial(){
  assert.equal(ui.likes.textContent,'1');
  await ui.like.onclick();
  assert.equal(ui.likes.textContent,'0');
- const site='https://54621213.github.io/annual-music/';
  ui.forward.click();
  assert.equal(ui.linkPanel.open,true);
  assert.equal(ui.copyLink.value,site);
@@ -359,4 +360,46 @@ async function checkSocial(){
  assert.ok(calls.slice(1).every(i=>i.visitor===calls[1].visitor));
  console.log('OK like, unlike, share cancellation, clipboard and unique use with mocked network')
 }
-checkSocial().catch(e=>{console.error(e);process.exitCode=1});
+Promise.all(['https://54621213.github.io/annual-music/','https://tingjian-albums.netlify.app/'].map(checkSocial)).catch(e=>{console.error(e);process.exitCode=1});
+
+async function checkRoutes(){
+ const album={title:'测试专辑',artist:'测试歌手',albumUrl:'https://music.163.com/#/album?id=1234',tracks:[]};
+ const ok=data=>({ok:true,json:async()=>data});
+ const calls=[];
+ const ctx={URL,AbortController,setTimeout,clearTimeout,fetch:async url=>{
+  calls.push(url);
+  if(calls.length===1)return {ok:false};
+  if(!url.includes('id='))return ok([album]);
+  return ok([{...album,tracks:url.includes('netlify.app')?[{id:'123',title:'曲目'}]:[]}]);
+ }};
+ const search=vm.runInNewContext(read('search.js')+'\nmusicSearch(false)',ctx);
+ const [result]=await search.albums('测试专辑','netease');
+ assert.equal(result.title,album.title);
+ assert.equal(calls.length,2);
+ assert.match(calls[0],/netlify\.app/);
+ assert.match(calls[1],/vercel\.app/);
+ await search.albums('测试专辑','netease');
+ assert.equal(calls.length,2);
+ assert.equal((await search.full(result)).tracks[0].id,'123');
+ assert.match(calls[2],/vercel\.app/);
+ assert.match(calls[3],/netlify\.app/);
+ let aborted=0;
+ const pending=signal=>new Promise((resolve,reject)=>{
+  signal.addEventListener('abort',()=>{aborted++;reject(Error('aborted'))},{once:true})
+ });
+ ctx.fetch=async(url,{signal})=>url.includes('netlify.app')?pending(signal):ok([album]);
+ const slow=await search.albums('慢速线路','netease');
+ assert.equal(slow[0].title,album.title);
+ assert.equal(aborted,1);
+ let started=0;
+ ctx.fetch=async(url,{signal})=>{started++;return pending(signal)};
+ const next=search.albums('输入更改','netease');
+ search.cancel();
+ await assert.rejects(next);
+ assert.equal(started,1);
+ assert.equal(aborted,2);
+ ctx.fetch=async()=>ok({error:'unexpected'});
+ await assert.rejects(search.albums('格式错误','netease'));
+ console.log('OK search and track failover, cached hits, slow route, cancellation and invalid responses');
+}
+checkRoutes().catch(e=>{console.error(e);process.exitCode=1});

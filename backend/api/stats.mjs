@@ -64,8 +64,8 @@ export default async function handler(req,res){
   res.setHeader('Vary','Origin');
   res.setHeader('Cache-Control','private, no-store');
   const send=(code,obj)=>{res.statusCode=code;res.end(JSON.stringify(obj))};
-  if((origin&&origin!==site)||(req.method==='POST'&&origin!==site))return send(403,{error:'origin'});
-  res.setHeader('Access-Control-Allow-Origin',site);
+  if((origin||req.method==='POST')&&origin!==site&&origin!=='https://tingjian-albums.netlify.app')return send(403,{error:'origin'});
+  res.setHeader('Access-Control-Allow-Origin',origin||site);
   if(req.method==='OPTIONS'){
     res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers','Content-Type');

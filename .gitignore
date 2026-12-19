@@ -7,3 +7,5 @@ data/raw/
 outputs/
 *.sqlite
 .vercel/
+.netlify/
+public/

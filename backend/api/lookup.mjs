@@ -49,6 +49,7 @@ async function lookup(query,id){
     entry.tracks = songs.filter(t=>numeric(t.id)&&t.name&&(!t.al?.id||String(t.al.id)===id)).map(t=>({
       id:String(t.id),title:singleLine(t.name),by:names(t.ar),ms:Number(t.dt)||0,number:Number(t.no)||undefined
     }));
+    if(!entry.tracks.length)throw Error('missing tracks');
     entry.count=entry.tracks.length;
     return [entry];
   }
@@ -86,7 +87,7 @@ export default async function handler(req,res){
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Cache-Control','no-store');
   const send=(status,data)=>{res.statusCode=status;res.end(JSON.stringify(data))};
-  if(origin && origin!==site && !/^http:\/\/(?:localhost|127\.0\.0\.1):\d{1,5}$/.test(origin))
+  if(origin && origin!==site && origin!=='https://tingjian-albums.netlify.app' && !/^http:\/\/(?:localhost|127\.0\.0\.1):\d{1,5}$/.test(origin))
     return send(403,{error:'origin'});
   res.setHeader('Access-Control-Allow-Origin',origin||site);
   if(req.method==='OPTIONS'){

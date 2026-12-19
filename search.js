@@ -2,7 +2,8 @@
 function musicSearch(localServer) {
   const cache = new Map();
   const endpoint = 'https://itunes.apple.com/';
-  const api='https://tingjian-search.vercel.app/api/lookup';
+  const routes=['https://tingjian-albums.netlify.app/api/lookup?', 'https://tingjian-search.vercel.app/api/lookup?'];
+  let preferred=0;
   let fallback='';
   let current;
   function cancel(){ current?.abort(); }
@@ -49,6 +50,40 @@ function musicSearch(localServer) {
       .replace(/[《》]/g,' ').replace(/的专辑/g,' ').replace(/\s+/g,' ').trim();
     return stripped || text;
   }
+  // Start a second route only on a slow or failed first request. Both serve NetEase.
+  async function lookup(params,id,signal){
+    const first=preferred, group=new AbortController();
+    const cancelGroup=()=>group.abort();
+    if(signal.aborted)throw Error('cancelled');
+    signal.addEventListener('abort',cancelGroup,{once:true});
+    async function attempt(index){
+      const url=routes[index]+params;
+      const items=await json(url,group.signal);
+      if(group.signal.aborted)throw Error('cancelled');
+      const valid=Array.isArray(items)&&items.every(a=>a?.artist&&a.title&&
+        neteaseId(a.albumUrl)&&Array.isArray(a.tracks));
+      if(!valid||(id&&(items.length!==1||neteaseId(items[0].albumUrl)!==id||!items[0].tracks.length))){
+        cache.delete(url);
+        throw Error('invalid response');
+      }
+      return {items,index};
+    }
+    let timer,release;
+    const delay=new Promise(resolve=>{release=resolve;timer=setTimeout(resolve,1000)});
+    group.signal.addEventListener('abort',release,{once:true});
+    try{
+      const primary=attempt(first).catch(e=>{release();throw e});
+      const backup=delay.then(()=>attempt(1-first));
+      const {items,index}=await Promise.any([primary,backup]);
+      if(signal.aborted)throw Error('cancelled');
+      preferred=index;
+      return items;
+    }finally{
+      clearTimeout(timer);
+      signal.removeEventListener('abort',cancelGroup);
+      cancelGroup();
+    }
+  }
   async function netease(q,signal){
     const id=neteaseId(q);
     if(/https?:\/\//i.test(q)&&!id)throw Error('invalid album URL');
@@ -56,9 +91,8 @@ function musicSearch(localServer) {
     if(localServer){
       results=await json('/lookup?q='+encodeURIComponent(id?'https://music.163.com/#/album?id='+id:normalizeQuery(q)),signal);
     }else{
-      if(!api)throw Error('offline');
       const params=id?'id='+id:'q='+encodeURIComponent(normalizeQuery(q));
-      results=await json(api+'?'+params,signal);
+      results=await lookup(params,id,signal);
     }
     if(!Array.isArray(results))throw Error('invalid response');
     const year=q.match(/(?:19|20)\d{2}/)?.[0];

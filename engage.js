@@ -1,9 +1,10 @@
 // The URL always opens the public editor. Drafts and uploaded images never go to this endpoint.
 function engagement(){
  const $=id=>document.getElementById(id);
- const endpoint='https://tingjian-search.vercel.app/api/stats';
- const link='https://54621213.github.io/annual-music/';
- const local=location.hostname!=='54621213.github.io';
+ const mirror=location.hostname==='tingjian-albums.netlify.app';
+ const link=mirror?'https://tingjian-albums.netlify.app/':'https://54621213.github.io/annual-music/';
+ const local=!mirror&&location.hostname!=='54621213.github.io';
+ const endpoint='https://tingjian-albums.netlify.app/api/stats';
  const key='tingjian:visitor:v1';
  const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
  let visitor='',liked=false,used=false,savingUse=false,version=-1,lastCheck=0;
@@ -35,7 +36,14 @@ function engagement(){
   const init={referrerPolicy:'no-referrer',signal:AbortSignal.timeout?.(12000)};
   if(id)Object.assign(init,{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({visitor:id,action,...extra}),keepalive:true});
-  const res=await fetch(endpoint,init);
+  let res;
+  try{
+   res=await fetch(endpoint,{...init,signal:AbortSignal.timeout?.(5500)});
+   if(res.status>=500)throw Error('proxy unavailable')
+  }catch{
+   // The same visitor and event make retries idempotent.
+   res=await fetch('https://tingjian-search.vercel.app/api/stats',init)
+  }
   if(!res.ok)throw Error('service unavailable');
   paint(await res.json(),!!id);
   lastCheck=Date.now();
