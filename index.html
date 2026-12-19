@@ -1,12 +1,36 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>听见 · 2026 年度专辑推荐</title><link rel="stylesheet" href="styles.css?v=original-covers-1">
-<body><header><a href="#" class="brand">◉　听见 <small>ALBUM NOTES</small></a><button id="share">导出分享页</button><button class="dark" id="add">＋ 添加专辑</button></header>
-<main><div class="intro"><span>2026　 /　 年度选辑</span><span id="count"></span></div>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>听见 · 2026 年度专辑推荐</title><link rel="stylesheet" href="styles.css?v=share-3">
+<body><header><a href="#" class="brand">◉　听见 <small>ALBUM NOTES</small></a><button id="share">导出分享</button><button class="dark" id="add">＋ 添加专辑</button></header>
+<main><div class="intro"><span>2026　 /　 年度选辑</span></div>
 <div id="feature"></div>
 <section id="shelf"><h2>我的推荐</h2><input id="filter" placeholder="筛选已选专辑、歌手或歌曲" aria-label="筛选清单"></section><div id="rows"></div>
-<footer><span id="status" role="status">修改会保存在当前浏览器</span><div><button id="backup">备份清单</button><button id="load">导入清单</button><input id="file" type="file" accept=".json" hidden><button id="deploy">导出 albums.js</button></div></footer></main>
-<dialog id="edit"><div class="line"><div id="editArt"></div><h2 id="heading">挑一张专辑</h2><button id="close" aria-label="关闭">✕</button></div>
-<div id="pick"><form id="search"><input id="query" type="search" placeholder="输入专辑名、歌手或网易云专辑链接" aria-label="搜索候选专辑"><button class="dark">搜索</button></form>
-<p id="info" role="status"></p><div id="choices"></div><button id="manual">没有找到？自己添加链接</button></div>
+<footer>
+<details class="transfer"><summary>换设备继续编辑</summary>
+<p>同一浏览器再次打开会自动恢复。换设备或清除浏览器数据前，请先下载备份，再在新设备上导入这个 JSON 文件。</p>
+<button id="backup">下载清单备份</button><button id="load">从备份恢复</button>
+<input id="file" type="file" accept=".json,application/json" hidden></details>
+<span id="status" role="alert"></span></footer></main>
+<dialog id="export" aria-labelledby="exportTitle">
+<div class="line"><h2 id="exportTitle">导出分享</h2><button id="exitExport" aria-label="关闭分享窗口">✕</button></div>
+<div class="exportBody">
+<div class="formats" role="group" aria-label="分享格式">
+<button id="asPng" aria-pressed="true">图片 · PNG</button><button id="asHtml" aria-pressed="false">网页 · HTML</button>
+</div>
+<div id="stage">
+<canvas id="poster" width="1200" height="1500" aria-label="年度选辑图片预览"></canvas>
+<iframe id="pageDemo" title="网页预览" sandbox hidden></iframe>
+<span id="busy" role="status" hidden>正在准备封面…</span>
+</div>
+<div id="settings">
+<div id="paperSettings"><h3>选择背景</h3><div id="papers" role="group" aria-label="图片背景"></div>
+<div id="paging" hidden><button id="prevSheet" aria-label="上一张">‹</button><span id="sheet"></span><button id="nextSheet" aria-label="下一张">›</button></div>
+<p id="dimensions"></p></div>
+<div id="pageSettings" hidden><h3>可试听的分享网页</h3><p>下载后用浏览器打开 HTML 文件，即可浏览选辑和试听。预览仅展示排版，封面和试听需要联网。</p></div>
+<p id="exportError" role="status"></p>
+<button class="dark" id="downloadShare">下载图片</button>
+</div></div></dialog>
+<dialog id="edit" aria-labelledby="heading"><div class="line"><div id="editArt"></div><h2 id="heading">挑一张专辑</h2><button id="close" aria-label="关闭">✕</button></div>
+<div id="pick"><form id="search"><input id="query" type="search" autocomplete="off" aria-controls="choices" maxlength="160" placeholder="输入歌手或专辑名" aria-label="搜索候选专辑"><button class="dark">搜索</button></form>
+<div id="suggestions"></div><p id="info" role="status"></p><div id="choices"></div><button id="manual">手动添加专辑</button></div>
 <form id="details" hidden><button type="button" id="back">← 重新选专辑</button>
 <div id="songs"></div><div id="fields">
 <label>专辑名称<input id="title" required maxlength="120"></label><label>歌手<input id="artist" required maxlength="100"></label>
@@ -15,4 +39,4 @@
 <label class="wide">推荐语<textarea id="note" rows="2" maxlength="320" placeholder="想把这张专辑推荐给谁？"></textarea></label>
 <details class="wide"><summary>调整封面、发行日期和风格</summary><label>封面图片链接<input id="coverUrl" type="url" placeholder="https://"></label><label>发行日期<input id="releaseDate" type="date"></label><label>风格（选填）<input id="genre" maxlength="40"></label></details></div>
 <div class="save"><div id="inlinePlayer"></div><span id="preview"></span><button class="dark" id="submit">加入推荐</button></div><span id="err" role="alert"></span></form></dialog>
-<script src="catalog.js?v=original-covers-1"></script><script src="albums.js"></script><script src="player.js"></script><script src="app.js?v=original-covers-1"></script></body></html>
+<script src="catalog.js?v=share-3"></script><script src="albums.js"></script><script src="player.js?v=share-3"></script><script src="search.js?v=share-3"></script><script src="poster.js?v=share-3"></script><script src="app.js?v=share-3"></script></body></html>

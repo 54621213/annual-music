@@ -45,7 +45,7 @@ class Handler(BaseHTTPRequestHandler):
             mime='application/json'
         else:
             name=u.path[1:] or 'index.html'
-            if name not in ['app.js','player.js','catalog.js','albums.js','styles.css','index.html']:return self.send_error(404)
+            if name not in ['app.js','player.js','search.js','poster.js','catalog.js','albums.js','styles.css','index.html']:return self.send_error(404)
             body=(ROOT/name).read_bytes()
             mime={'js':'text/javascript','html':'text/html','css':'text/css'}[name.split('.')[-1]]
         self.send_response(200)

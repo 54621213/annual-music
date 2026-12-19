@@ -9,12 +9,17 @@ const button=(label,fn,cl='')=>{const b=el('button',label,cl);b.type='button';b.
 function url(v){try{const u=new URL((String(v).match(/https:\/\/[^\s，。》）]+/)||[])[0]);return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}}
 function song(id){return 'https://music.163.com/#/song?id='+id}
 function link(label,target,cl=''){const a=el('a',label,cl);a.href=url(target);a.target='_blank';a.rel='noopener noreferrer';return a}
-const player=createPlayer();
-function listen(label,target,title,cl='listen'){
+const player=createPlayer(),directory=musicSearch(online);
+function sampleFor(a,target=a.trackUrl){
+ const t=(a.tracks||[]).find(t=>t.page && url(t.page)===url(target));
+ return player.sample(t?.preview)
+}
+function listen(label,target,title,cl='listen',clip=''){
  const href=url(target);
- if(!player.songId(href))return link(label?label.replace('▶　','')+' ↗':'',href,cl);
+ if(!clip&&!player.songId(href))return link(label?label.replace('▶　','')+' ↗':'',href,cl);
  const b=button(label,null,cl);
  b.setAttribute('data-song',href);
+ if(clip)b.setAttribute('data-preview',clip);
  b.setAttribute('data-title',title);
  b.setAttribute('aria-label','页内试听 '+title);
  return b
@@ -48,20 +53,47 @@ function normalize(a){
  if(!a.genreEdited && oldDefaults[id]===entry.genre)entry.genre='';
  entry.genreEdited=!!entry.genre;
  entry.coverUrl=url(entry.coverUrl)||originals.get(id)||'';
- entry.tracks=(a.tracks||[]).map(t=>({id:String(t.id),title:t.title,ms:Number(t.ms)||0,by:String(t.by||'')}));
+ entry.tracks=(a.tracks||[]).map(t=>({id:String(t.id),title:t.title,ms:Number(t.ms)||0,by:String(t.by||''),page:url(t.page),preview:player.sample(t.preview)}));
  return entry
 }
 function validate(arr){
  if(!Array.isArray(arr)||arr.some(a=>!a||!['title','artist','trackTitle'].every(k=>typeof a[k]==='string'&&a[k].trim())||!url(a.albumUrl)||!url(a.trackUrl)||a.tracks&&(!Array.isArray(a.tracks)||!a.tracks.every(t=>t&&/^\d+$/.test(t.id)&&typeof t.title==='string'))))throw Error('请使用本页导出的 JSON 清单');
  return arr.map(normalize)
 }
+let caption='本期首推';
 picks=window.INITIAL_ALBUMS.map(normalize);
-try{const saved=localStorage.getItem(key);if(saved)picks=validate(JSON.parse(saved))}catch{$('status').textContent='暂时无法读取本机草稿，可导入备份。'}
+function restore(data,ask){
+ const albums=validate(Array.isArray(data)?data:data.albums);
+ if(ask&&!confirm('用备份中的 '+albums.length+' 张专辑替换当前清单？'))return;
+ picks=albums;
+ caption=typeof data.caption==='string'?data.caption.slice(0,36):'本期首推';
+ if(ask)save()
+}
+function snapshot(){return {caption,albums:picks}}
+try{const saved=localStorage.getItem(key);if(saved)restore(JSON.parse(saved),false)}catch{$('status').textContent='暂时无法读取本机草稿，可导入备份。'}
+function persist(){
+ try{localStorage.setItem(key,JSON.stringify(snapshot()));$('status').textContent=''}
+ catch{$('status').textContent='无法保存到本机，请下载清单备份。'}
+}
 function save(){
- player.stop();
- try{localStorage.setItem(key,JSON.stringify(picks));$('status').textContent='已保存到当前浏览器 · '+new Date().toLocaleTimeString()}
- catch{$('status').textContent='本机存储不可用，请先备份清单。'}
- $('filter').value='';render()
+ player.stop();persist();$('filter').value='';render()
+}
+function editable(label,value,limit,update){
+ const wrap=el('label','',limit===36?'editable eyebrow':'editable reason');
+ const input=el(limit===36?'input':'textarea');
+ input.value=value;input.maxLength=limit;
+ input.placeholder=limit===36?'填写首推标题':'写下你的推荐理由…';
+ input.setAttribute('aria-label',label);
+ if(limit!==36)input.rows=2;
+ function resize(){
+  if(limit===36)return;
+  input.style.height='auto';input.style.height=input.scrollHeight+2+'px'
+ }
+ input.oninput=()=>{resize();update(input.value);persist()};
+ if(limit===36)input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)input.blur()};
+ const icon=el('span','✎','pen');icon.setAttribute('aria-hidden','true');
+ wrap.append(input,icon);
+ return wrap
 }
 function art(a){
  const box=el('div','','art');
@@ -76,20 +108,19 @@ function art(a){
  return box
 }
 function render(){
- $('count').textContent='已选 '+picks.length+' / 10 张';
  const a=picks[0], feature=$('feature');feature.replaceChildren();feature.hidden=!a;
  if(a){
-  const copy=el('article'),play=listen('',a.trackUrl,a.trackTitle,'play'),s=el('span',a.trackTitle);
-  const embedded=player.songId(url(a.trackUrl));
-  s.prepend(el('small',embedded?'本张试听曲　/　网易云页内试听':'本张试听曲　/　打开音乐平台'));play.append(el('b',embedded?'▶':'↗'),s);
-  copy.append(el('div','01　 /　 本期首推','eyebrow'),el('h1',a.title),el('strong',[a.artist,a.releaseDate,a.genre].filter(Boolean).join('　·　')),el('p',a.note),play,link('打开整张专辑 ↗',a.albumUrl,'more'));
+  const copy=el('article'),play=listen('',a.trackUrl,a.trackTitle,'play',sampleFor(a)),s=el('span',a.trackTitle);
+  const embedded=player.songId(url(a.trackUrl))||sampleFor(a);
+  s.prepend(el('small',embedded?'本张试听曲　/　'+(sampleFor(a)?'Apple Music':'网易云')+' 试听':'本张试听曲　/　打开音乐平台'));play.append(el('b',embedded?'▶':'↗'),s);
+  copy.append(editable('首推标题',caption,36,v=>caption=v),el('h1',a.title),el('strong',[a.artist,a.releaseDate,a.genre].filter(Boolean).join('　·　')),editable('推荐理由',a.note,320,v=>a.note=v),play,link('打开整张专辑 ↗',a.albumUrl,'more'));
   feature.append(art(a),copy)
  }
  const q=$('filter').value.trim().toLowerCase(),rows=$('rows');rows.replaceChildren();
  picks.forEach((a,i)=>{
   if(![a.artist,a.title,a.trackTitle,a.genre].join(' ').toLowerCase().includes(q))return;
   const r=el('div','','row'),m=el('div','','meta'),act=el('div','','actions');
-  m.append(el('strong',a.title),el('small',a.artist),listen('▶　'+a.trackTitle,a.trackUrl,a.trackTitle));
+  m.append(el('strong',a.title),el('small',a.artist),listen('▶　'+a.trackTitle,a.trackUrl,a.trackTitle,'listen',sampleFor(a)));
   act.append(button('编辑 / 换歌',()=>{idx=i;details(a);$('edit').showModal()}));
   for(const d of [-1,1]){
    const b=button(d<0?'↑':'↓',()=>{[picks[i],picks[i+d]]=[picks[i+d],picks[i]];save()});
@@ -99,49 +130,109 @@ function render(){
   r.append(el('span',String(i+1).padStart(2,'0'),'number'),art(a),m,act);rows.append(r)
  });
  if(!rows.children.length&&q)rows.append(el('p','没有符合条件的专辑。'));
- rows.append(button(picks.length<10?'＋ 选第 '+(picks.length+1)+' 张专辑':'＋ 继续添加专辑',start))
+ rows.append(button('＋ 添加下一张专辑',start))
+}
+let delay,composing=false;
+function cancelSearch(){
+ clearTimeout(delay);
+ directory.cancel();
+ epoch++;
 }
 function start(){idx=-1;picker();$('edit').showModal();$('query').focus()}
 function picker(){
- player.stop();
- epoch++;$('editArt').replaceChildren();$('heading').textContent=idx<0?'挑一张专辑':'更换专辑';$('details').hidden=true;$('pick').hidden=false;$('query').value='';
- choices(lib);$('info').textContent=online?'下方为候选专辑，输入关键词可在线搜索网易云。':'从 10 张候选专辑中挑选，也可以手动添加音乐链接。'
+ player.stop();cancelSearch();
+ $('edit').scrollTop=0;
+ $('editArt').replaceChildren();$('heading').textContent=idx<0?'挑一张专辑':'更换专辑';
+ $('details').hidden=true;$('pick').hidden=false;$('query').value='';
+ suggest('');
+}
+function provider(a){
+ return a.appleId||url(a.albumUrl).startsWith('https://music.apple.com/')?'Apple Music':'网易云'
+}
+function identity(a){
+ return albumId(a.albumUrl)||(provider(a)==='Apple Music'?url(a.albumUrl).split('?')[0]:url(a.albumUrl));
 }
 function choices(arr){
  $('choices').replaceChildren();
  arr.forEach(a=>{
-  const j=picks.findIndex(p=>p.albumUrl===a.albumUrl);
+  const j=picks.findIndex(p=>identity(p)===identity(a));
   const b=button('',async()=>{
-   if(j>=0&&j!==idx){if(idx>=0){$('info').textContent='这张已在清单中，请另选一张。';return}idx=j;details(picks[j]);return}
+   cancelSearch();
+   if(j>=0&&j!==idx){
+    if(idx>=0){$('info').textContent='这张已在清单中，请另选一张。';return}
+    idx=j;details(picks[j]);return
+   }
    if(a.tracks?.length){details(a);return}
-   const stamp=++epoch;$('info').textContent='正在读取曲目…';
-   try{const [full]=await lookup(a.albumUrl);if(epoch===stamp&&full?.tracks?.length){details({...full,coverUrl:full.coverUrl||a.coverUrl});return}}catch{}
-   if(epoch===stamp){details(a);$('err').textContent='暂时无法读取曲目，可手动填写试听歌名和链接。'}
+   const stamp=epoch;
+   $('info').textContent='正在读取《'+a.title+'》的曲目…';
+   b.setAttribute('aria-busy','true');
+   try{
+    const full=await directory.full(a);
+    if(epoch===stamp&&full?.tracks?.length){
+     const first=full.tracks[0];
+     details({...full,coverUrl:full.coverUrl||a.coverUrl,trackTitle:full.trackTitle||first.title,
+              trackUrl:full.trackUrl||first.page||song(first.id)});
+     return
+    }
+   }catch{}finally{b.setAttribute('aria-busy','false')}
+   if(epoch===stamp){$('info').textContent='曲目暂时无法加载，请重新点选或换一张专辑。'}
   },'choice');
-  const desc=el('span',a.title);desc.append(el('small',[a.artist,a.releaseDate?.slice(0,4),j>=0?'已选':null].filter(Boolean).join(' · ')));
+  const desc=el('span',a.title);
+  desc.append(el('small',[a.artist,a.releaseDate?.slice(0,4)].filter(Boolean).join(' · ')),
+    el('small',[provider(a),a.count?a.count+' 首':'',j>=0?'已选':''].filter(Boolean).join(' · '),'source'));
   b.append(art(a),desc);$('choices').append(b)
  })
 }
-async function lookup(q){
- const res=await fetch('/lookup?q='+encodeURIComponent(q),{signal:AbortSignal.timeout(13000)});
- if(!res.ok)throw Error('网络暂不可用');return res.json()
+function suggest(raw,now=false){
+ cancelSearch();
+ const q=raw.trim(),stamp=epoch;
+ $('suggestions').hidden=!!q;
+ const matched=lib.filter(a=>[a.title,a.artist,a.albumUrl].join(' ').toLowerCase().includes(q.toLowerCase()));
+ choices(matched);
+ if(!q){
+  $('info').textContent='输入歌手或专辑名查看联想结果，也可以从下方挑选。';
+  return
+ }
+ $('info').textContent='正在搜索「'+q+'」…';
+ async function run(){
+  try{
+   const more=await directory.albums(q);
+   if(epoch!==stamp)return;
+   const byId=new Map(matched.map(a=>[identity(a),a]));
+   for(const item of more)if(!byId.has(identity(item)))byId.set(identity(item),item);
+   const all=Array.from(byId.values());
+   choices(all);
+   $('info').textContent=all.length?'找到 '+all.length+' 张专辑，点选后可换试听曲。':'没有找到专辑，试试歌手名或更短的关键词。'
+  }catch{
+   if(epoch===stamp)$('info').textContent=matched.length?'在线搜索暂不可用，以下为本地匹配。':'在线搜索暂不可用，请稍后点“搜索”重试。'
+  }
+ }
+ if(now)run();else delay=setTimeout(run,420)
 }
-$('search').onsubmit=async e=>{
- e.preventDefault();const q=$('query').value.trim();if(!q)return picker();
- const stamp=++epoch,matched=lib.filter(a=>[a.title,a.artist,a.albumUrl].join(' ').toLowerCase().includes(q.toLowerCase()));
- choices(matched);$('info').textContent=online?'正在搜索网易云…':'候选库匹配 '+matched.length+' 张，可在下方手动添加。';
- if(!online)return;
- try{
-  const more=await lookup(q);if(epoch!==stamp)return;
-  const all=Array.from(new Map([...more,...matched].map(a=>[a.albumUrl,a])).values());
-  choices(all);$('info').textContent=all.length?'共 '+all.length+' 张，请选择专辑，再点选试听曲。':'没有找到结果，可换个关键词或手动添加。'
- }catch{if(stamp===epoch)$('info').textContent='在线搜索暂不可用，可从本地曲库挑选或手动添加。'}
+for(const text of ['周杰伦','陈奕迅','Taylor Swift']){
+ $('suggestions').append(button(text,()=>{$('query').value=text;suggest(text,true)}))
+}
+$('query').oncompositionstart=()=>{composing=true;cancelSearch()};
+$('query').oncompositionend=()=>{composing=false;suggest($('query').value)};
+$('query').oninput=e=>{if(!composing&&!e.isComposing)suggest($('query').value)};
+$('query').onkeydown=e=>{
+ if(e.key==='ArrowDown'&&!composing){e.preventDefault();$('choices').querySelector('button')?.focus()}
 };
+$('choices').onkeydown=e=>{
+ if(!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key))return;
+ e.preventDefault();
+ const buttons=Array.from($('choices').children),i=buttons.indexOf(e.target);
+ const cols=buttons.length>1&&buttons[1].offsetTop===buttons[0].offsetTop?2:1;
+ const next=i+({ArrowDown:cols,ArrowUp:-cols,ArrowLeft:-1,ArrowRight:1})[e.key];
+ if(next<0)$('query').focus();else buttons[next]?.focus();
+};
+$('search').onsubmit=e=>{e.preventDefault();if(!composing)suggest($('query').value,true)};
 function preview(){
  const v=url($('trackUrl').value);$('preview').hidden=!v;
  $('preview').replaceChildren();
- if(v)$('preview').append(listen('试听所选歌曲',v,$('trackTitle').value||'所选歌曲'))
+ if(v)$('preview').append(listen('试听所选歌曲',v,$('trackTitle').value||'所选歌曲','listen',sampleFor(draft,v)))
 }
+
 function updateCover(){
  const box=$('editArt');
  box.replaceChildren();
@@ -155,21 +246,21 @@ $('albumUrl').oninput=()=>{
 };
 function details(a){
  player.stop();
- epoch++;draft={...a};$('pick').hidden=true;$('details').hidden=false;$('heading').textContent=a.title||'手动添加';
+ cancelSearch();draft={...a};$('pick').hidden=true;$('details').hidden=false;$('heading').textContent=a.title||'手动添加';
  $('err').textContent='';$('submit').textContent=idx<0?'加入推荐':'保存修改';
  fields.forEach(k=>$(k).value=a[k]||'');updateCover();preview();$('songs').replaceChildren();
  (a.tracks||[]).forEach((t,i)=>{
   const r=el('div','','song'),l=el('label'),radio=el('input'),caption=el('span',String(i+1).padStart(2,'0')+'　'+t.title);
-  radio.type='radio';radio.name='sample';radio.checked=a.trackUrl===song(t.id);
-  radio.onchange=()=>{$('trackTitle').value=t.title;$('trackUrl').value=song(t.id);preview()};
-  l.append(radio,caption);r.append(l,listen('▶ 试听',song(t.id),t.title));$('songs').append(r)
+  radio.type='radio';radio.name='sample';radio.checked=a.trackUrl===(t.page||song(t.id));
+  radio.onchange=()=>{$('trackTitle').value=t.title;$('trackUrl').value=t.page||song(t.id);preview()};
+  l.append(radio,caption);r.append(l,listen('▶ 试听',t.page||song(t.id),t.title,'listen',player.sample(t.preview)));$('songs').append(r)
  });
  $('edit').scrollTop=0;$('songs').scrollTop=0
 }
 $('details').onsubmit=e=>{
  e.preventDefault();const a={...draft};fields.forEach(k=>a[k]=$(k).value.trim());
  for(const k of ['albumUrl','trackUrl','coverUrl'])if(a[k]){a[k]=url(a[k]);if(!a[k]){$('err').textContent='请检查专辑、试听或封面的 HTTPS 链接。';return}}
- if(picks.some((p,i)=>i!==idx&&p.albumUrl===a.albumUrl)){$('err').textContent='这张专辑已在清单中。';return}
+ if(picks.some((p,i)=>i!==idx&&identity(p)===identity(a))){$('err').textContent='这张专辑已在清单中。';return}
  if(draft.albumUrl!==a.albumUrl)a.tracks=[];
  a.genreEdited=!!a.genre;
  try{const [entry]=validate([a]);picks[idx<0?picks.length:idx]=entry}catch{$('err').textContent='请补全专辑、歌手、试听曲和链接。';return}
@@ -178,25 +269,90 @@ $('details').onsubmit=e=>{
 $('trackTitle').oninput=preview;
 $('trackUrl').oninput=()=>{document.querySelectorAll('#songs input').forEach(r=>r.checked=false);preview()};
 $('filter').oninput=render;$('back').onclick=picker;$('manual').onclick=()=>details({});
-$('close').onclick=()=>$('edit').close();$('edit').onclose=()=>{epoch++;player.stop()};$('add').onclick=start;
+$('close').onclick=()=>$('edit').close();$('edit').onclose=()=>{cancelSearch();player.stop()};$('add').onclick=start;
 function download(name,text,type){
  const a=el('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
-$('backup').onclick=()=>download('听见-2026.json',JSON.stringify(picks,null,2),'application/json');
-$('deploy').onclick=()=>download('albums.js','window.INITIAL_ALBUMS = '+JSON.stringify(picks,null,2)+';\n','text/javascript');
+$('backup').onclick=()=>download('听见-2026.json',JSON.stringify(snapshot(),null,2),'application/json');
 $('load').onclick=()=>$('file').click();
 $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
- try{const data=validate(JSON.parse(await f.text()));if(confirm('用这 '+data.length+' 张专辑替换当前清单？')){picks=data;save()}}
+ try{restore(JSON.parse(await f.text()),true)}
  catch{$('status').textContent='文件格式有误，当前清单已保留。'}finally{e.target.value=''}
 };
-$('share').onclick=()=>{
- if(!picks.length){start();return}
+function htmlPage(){
  const main=el('main');main.append(el('h2','听见　/　2026 年度选辑'));
  picks.forEach((a,i)=>{
-  const row=el('article','','row'),m=el('div','','meta');m.append(el('small',String(i+1).padStart(2,'0')+'　'+a.artist),el('h2',a.title),el('p',a.note),listen('▶　'+a.trackTitle,a.trackUrl,a.trackTitle),link('打开专辑 ↗',a.albumUrl));row.append(art(a),m);main.append(row)
+  const row=el('article','','row'),m=el('div','','meta');m.append(el('small',String(i+1).padStart(2,'0')+'　'+(i===0&&caption?caption+'　·　':'')+a.artist),el('h2',a.title),el('p',a.note),listen('▶　'+a.trackTitle,a.trackUrl,a.trackTitle,'listen',sampleFor(a)),link('打开专辑 ↗',a.albumUrl));row.append(art(a),m);main.append(row)
  });
- download('听见-年度推荐.html','<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>听见 · 2026</title><style>body{max-width:780px;margin:auto;padding:36px 6%;background:#f6f5ee;color:#183f34;font:16px/1.7 system-ui}.row{border-top:1px solid #bdcec2;padding:26px 0;overflow-wrap:anywhere}h2{margin:5px 0 20px}.art{float:right;margin:0 0 10px 10px;display:grid;place-items:center;width:88px;height:88px;color:#415d53;background:#e5e9e1;border-radius:6px;font-size:12px;position:relative;overflow:hidden}.art img{position:absolute;width:100%;height:100%;object-fit:contain}button.listen{cursor:pointer;border:0;font:inherit}a,button.listen{display:inline-block;background:#17463a;color:white;padding:8px 13px;border-radius:8px;text-decoration:none;margin:4px 9px 0 0}a+a,button+a{color:#164537;background:transparent}p{white-space:pre-wrap}</style></head><body>'+main.outerHTML+'<script>('+createPlayer.toString()+')();</script></body></html>','text/html')
+ return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>听见 · 2026</title><style>body{max-width:780px;margin:auto;padding:36px 6%;background:#f6f5ee;color:#183f34;font:16px/1.7 system-ui}.row{border-top:1px solid #bdcec2;padding:26px 0;overflow-wrap:anywhere;display:flow-root}h2{margin:5px 0 20px}.art{float:right;margin:0 0 10px 10px;display:grid;place-items:center;width:88px;height:88px;color:#415d53;background:#e5e9e1;border-radius:6px;font-size:12px;position:relative;overflow:hidden}.art img{position:absolute;width:100%;height:100%;object-fit:contain}button.listen{cursor:pointer;border:0;font:inherit}a,button.listen{display:inline-block;background:#17463a;color:white;padding:8px 13px;border-radius:8px;text-decoration:none;margin:4px 9px 0 0}a+a,button+a{color:#164537;background:transparent}p{white-space:pre-wrap}</style></head><body>'+main.outerHTML+'<script>('+createPlayer.toString()+')();</script></body></html>'
+}
+const posters=albumPosters();
+let sheets=[],sheetIndex=0,theme=0,asImage=true,revision=0,missing=0;
+function showSheet(){
+ const ready=sheets.length>0;
+ $('downloadShare').disabled=asImage&&!ready;
+ $('downloadShare').textContent=asImage?(sheets.length>1?'下载当前图片':'下载图片'):'下载网页';
+ $('paperSettings').hidden=!asImage;$('pageSettings').hidden=asImage;
+ $('poster').hidden=!asImage||!ready;$('pageDemo').hidden=asImage;
+ $('asPng').setAttribute('aria-pressed',String(asImage));$('asHtml').setAttribute('aria-pressed',String(!asImage));
+ $('busy').hidden=!asImage||ready;
+ $('exportError').textContent='';
+ if(!asImage||!ready)return;
+ posters.paint($('poster'),sheets[sheetIndex],theme);
+ $('paging').hidden=sheets.length===1;
+ $('prevSheet').disabled=sheetIndex===0;$('nextSheet').disabled=sheetIndex===sheets.length-1;
+ $('sheet').textContent=(sheetIndex+1)+' / '+sheets.length;
+ $('dimensions').textContent=$('poster').width+' × '+$('poster').height+' px'+(sheets.length>1?' · 请逐张下载':'');
+ if(missing)$('exportError').textContent=missing+' 张封面无法导出，图片会留出占位。可关闭重试或更换图片链接。'
+}
+function setTheme(i){
+ theme=i;
+ Array.from($('papers').children).forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+ showSheet()
+}
+function swatches(){
+ if($('papers').children.length)return;
+ posters.themes.forEach((t,i)=>{
+  const b=button('',()=>setTheme(i)),canvas=el('canvas');
+  b.setAttribute('aria-pressed',String(i===theme));
+  posters.thumb(canvas,i);b.append(canvas,el('span',t.name));$('papers').append(b)
+ })
+}
+$('asPng').onclick=()=>{asImage=true;showSheet()};
+$('asHtml').onclick=()=>{asImage=false;$('pageDemo').srcdoc=htmlPage().split('<script>')[0]+'</body></html>';showSheet()};
+$('prevSheet').onclick=()=>{if(sheetIndex>0){sheetIndex--;showSheet()}};
+$('nextSheet').onclick=()=>{if(sheetIndex<sheets.length-1){sheetIndex++;showSheet()}};
+$('exitExport').onclick=()=>$('export').close();
+$('export').onclose=()=>{revision++;sheets=[];$('pageDemo').srcdoc='';$('poster').width=1};
+$('share').onclick=async()=>{
+ if(!picks.length){start();return}
+ player.stop();
+ const stamp=++revision;
+ sheets=[];sheetIndex=0;missing=0;asImage=true;
+ $('dimensions').textContent='';$('paging').hidden=true;
+ $('export').showModal();swatches();showSheet();
+ try{
+  const images=await Promise.all(picks.map(a=>posters.cover(a.coverUrl)));
+  if(stamp!==revision)return;
+  missing=images.filter(i=>!i).length;
+  sheets=posters.layout(picks,caption,images);showSheet()
+ }catch{
+  if(stamp===revision&&asImage){$('busy').hidden=true;$('exportError').textContent='图片生成失败，请重新打开分享窗口或选择网页。'}
+ }
 };
+$('downloadShare').onclick=()=>{
+ if(!asImage){download('听见-年度推荐.html',htmlPage(),'text/html');return}
+ const suffix=sheets.length>1?'-'+(sheetIndex+1):'';
+ const stamp=revision;
+ const fail=()=>{$('exportError').textContent='图片导出失败，请重试或选择网页。'};
+ try{
+  $('poster').toBlob(blob=>{
+   if(stamp!==revision)return;
+   if(blob)download('听见-年度选辑'+suffix+'.png',blob,'image/png');else fail()
+  },'image/png')
+ }catch{fail()}
+};
+
 render();
 })();

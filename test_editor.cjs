@@ -6,6 +6,7 @@ class Tag{
  prepend(e){this.children.unshift(e)}
  replaceChildren(){this.children=[]}
  setAttribute(k,v){this[k]=v}
+ getContext(){return {measureText:line=>({width:line.length*34})}}
  getAttribute(k){return this[k]}
  closest(sel){if(sel==='dialog')return this.modal;return this['data-song']?this:null}
  querySelector(){return this.slot}
@@ -20,8 +21,8 @@ let handleClick,context;
 const saved=new Map(),exported=[];
 function boot(){
  const ids=Object.fromEntries([...read('index.html').matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new Tag('div')]));
- const ctx={document:{head:new Tag('head'),addEventListener(k,fn){if(k==='click')handleClick=fn},body:new Tag('body'),getElementById:k=>ids[k],createElement:t=>new Tag(t)},window:{},location:{hostname:'local'},localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},confirm:()=>true,URL,Blob:class extends Blob{constructor(parts,o){super(parts,o);exported.push(parts.join(''))}},setTimeout:fn=>fn()};
- for(const file of ['catalog.js','albums.js','player.js','app.js'])vm.runInNewContext(read(file),ctx);
+ const ctx={document:{head:new Tag('head'),addEventListener(k,fn){if(k==='click')handleClick=fn},body:new Tag('body'),getElementById:k=>ids[k],createElement:t=>new Tag(t)},window:{},location:{hostname:'local'},localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},confirm:()=>true,URL,AbortController,clearTimeout,Blob:class extends Blob{constructor(parts,o){super(parts,o);exported.push(parts.join(''))}},setTimeout:fn=>fn()};
+ for(const file of ['catalog.js','albums.js','player.js','search.js','poster.js','app.js'])vm.runInNewContext(read(file),ctx);
  context=ctx;
  return ids
 }
@@ -40,15 +41,14 @@ u.songs.children[0].children[0].children[0].onchange();
 u.details.onsubmit(ev);
 u.rows.children[1].children[3].children[1].click();
 assert.match(u.feature.outerHTML,/安泊猜想/);
-u.share.click();
+u.asHtml.click();u.downloadShare.click();
 assert.match(exported[0],/粗糙/);
 u.rows.children[0].children[3].children[3].click();
-u.deploy.click();
-const c={window:{}};
-vm.runInNewContext(exported[1],c);
+u.backup.click();
+const c={window:{INITIAL_ALBUMS:JSON.parse(exported[1]).albums}};
 assert.equal(c.window.INITIAL_ALBUMS.length,1);
 assert.equal(c.window.INITIAL_ALBUMS[0].trackTitle,'在流水平静之前');
-console.log('OK select, save, reload, edit, move, export, remove and deploy')
+console.log('OK select, save, reload, edit, move, export, remove and backup')
 
 const player=context.createPlayer(),v=boot(),body=context.document.body;
 assert.equal(player.songId('https://music.163.com/#/album?id=123'),'');
@@ -107,7 +107,52 @@ updated.genre.value='手动填写';
 updated.details.onsubmit(ev);
 const revised=boot();
 assert.match(revised.feature.outerHTML,/手动填写/);
-revised.share.click();
+revised.asHtml.click();revised.downloadShare.click();
 assert.match(exported.at(-1),/<img/);
 assert.doesNotMatch(exported.at(-1),/linear-gradient/);
 console.log('OK official covers, search, editing, old drafts, custom labels and sharing');
+
+const headline=revised.feature.children[1].children[0].children[0];
+const reason=revised.feature.children[1].children[3].children[0];
+headline.value='年度私藏';headline.oninput();
+reason.value='自定义推荐语';reason.oninput();
+const again=boot();
+assert.equal(again.feature.children[1].children[0].children[0].value,'年度私藏');
+assert.equal(again.feature.children[1].children[3].children[0].value,'自定义推荐语');
+again.asHtml.click();again.downloadShare.click();
+assert.match(exported.at(-1),/年度私藏/);
+assert.match(exported.at(-1),/自定义推荐语/);
+const poster=context.albumPosters();
+assert.equal(poster.themes.length,4);
+for(const count of [1,2,3,4,5,6,7,8,9,10,16,40]){
+ const items=Array.from({length:count},(_,i)=>({...firstAlbum,title:'示例'+i,note:'示例推荐理由'.repeat(i%5*12)}));
+ const pages=poster.layout(items,'首推',[]);
+ assert.deepEqual(Array.from(pages).flatMap(p=>Array.from(p.rows).flatMap(row=>Array.from(row.cells,cell=>cell.album.title))),items.map(a=>a.title));
+ for(const page of pages)for(const row of page.rows)for(const cell of row.cells){
+  assert.ok(row.top+cell.height<page.height);
+  assert.ok(cell.cx>=cell.size/2&&cell.cx+cell.size/2<=1200);
+ }
+}
+console.log('OK custom heading, notes, persistence, HTML sharing and adaptive poster layout');
+async function verifyLookup(){
+ const fixtures=[
+  {collectionName:'远山',artistName:'某歌手',collectionId:12,collectionViewUrl:'https://music.apple.com/tw/album/test/12',artworkUrl100:'https://example.com/100x100bb.jpg'},
+  {kind:'song',collectionId:12,trackId:123,trackName:'开场',trackViewUrl:'https://music.apple.com/tw/album/test/12?i=123',previewUrl:'https://audio-ssl.itunes.apple.com/test.m4a'}
+ ];
+ context.fetch=async url=>({ok:true,json:async()=>({results:[fixtures[url.includes('lookup')?1:0]]})});
+ const search=context.musicSearch(false);
+ const [album]=await search.albums('某歌手');
+ const full=await search.full(album);
+ assert.equal(full.trackTitle,'开场');
+ assert.equal(full.trackUrl,fixtures[1].trackViewUrl);
+ assert.equal(full.tracks[0].preview,fixtures[1].previewUrl);
+ assert.equal(full.genre,undefined);
+ again.backup.click();
+ const data=JSON.parse(exported.at(-1));
+ data.albums.push(full);
+ await again.file.onchange({target:{files:[{text:async()=>JSON.stringify(data)}]}});
+ const restored=boot();
+ assert.equal(restored.rows.children[1].children[2].children[2]['data-preview'],fixtures[1].previewUrl);
+ console.log('OK search, automatic song selection, Apple Music preview and backup restoration');
+}
+verifyLookup().catch(e=>{console.error(e);process.exitCode=1});
