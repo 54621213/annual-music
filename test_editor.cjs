@@ -161,7 +161,7 @@ async function verifyLookup(){
  ];
  context.fetch=async url=>({ok:true,json:async()=>({results:[fixtures[url.includes('lookup')?1:0]]})});
  const search=context.musicSearch(false);
- const [album]=await search.albums('某歌手');
+ const [album]=await search.albums('某歌手','apple');
  const full=await search.full(album);
  assert.equal(full.trackTitle,'开场');
  assert.equal(full.trackUrl,fixtures[1].trackViewUrl);
@@ -173,6 +173,22 @@ async function verifyLookup(){
  await again.file.onchange({target:{files:[{text:async()=>JSON.stringify(data)}]}});
  const restored=boot();
  assert.equal(restored.rows.children[1].children[2].children[2]['data-preview'],fixtures[1].previewUrl);
- console.log('OK search, automatic song selection, Apple Music preview and backup restoration');
+ const netSearch=context.musicSearch(false);
+ const netAlbum={title:'云端选辑',artist:'某歌手',albumUrl:'https://music.163.com/#/album?id=98765',tracks:[]};
+ const calls=[];
+ context.fetch=async u=>{
+  calls.push(u);
+  const tracks=u.includes('id=98765')?[{title:'第二首',id:'987654'}]:[];
+  return {ok:true,json:async()=>[{...netAlbum,tracks}]};
+ };
+ const first=await netSearch.albums('云端选辑');
+ assert.equal(first[0].title,'云端选辑');
+ assert.equal((await netSearch.full(first[0])).tracks[0].id,'987654');
+ assert.ok(calls.every(u=>u.includes('/api/lookup?')));
+ context.fetch=async u=>({ok:true,json:async()=>u.includes('itunes.apple.com')?{results:fixtures.slice(0,1)}:[]});
+ assert.equal((await netSearch.albums('独立搜索','netease')).length,0);
+ assert.equal((await netSearch.albums('独立搜索'))[0].appleId,12);
+ assert.ok(netSearch.fallback);
+ console.log('OK NetEase priority, provider selection, track IDs, Apple Music fallback and restoration');
 }
 verifyLookup().then(checkAlbum).catch(e=>{console.error(e);process.exitCode=1});

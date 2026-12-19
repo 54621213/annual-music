@@ -71,3 +71,9 @@ footer{justify-content:center;border:none;margin:8px 0 48px;padding:0}
  #settings #dimensions{margin:6px 0;font-size:12px}
  #downloadShare{padding:10px 0}
 }
+
+.sources{display:flex;align-items:center;gap:6px;margin:15px 0 5px;flex-wrap:wrap}
+.sources button{font-size:13px;padding:6px 12px;border-radius:20px;border:1px solid #cbd8cc}
+.sources [aria-pressed=true]{background:#194b40;color:#fff;border-color:#194b40}
+.choice .source{color:#366c5c}
+@media(max-width:425px){.sources{gap:4px}.sources button{padding:5px 8px;font-size:12px}}

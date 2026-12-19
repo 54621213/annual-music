@@ -196,14 +196,23 @@ function matchCatalog(q){
   return terms.every(term=>text.includes(term))
  })
 }
+let source='auto';
+const sourceButtons={auto:'autoSrc',netease:'netSrc',apple:'appleSrc'};
+for(const [value,id] of Object.entries(sourceButtons)){
+ $(id).onclick=()=>{
+  source=value;
+  for(const [v,b] of Object.entries(sourceButtons))$(b).setAttribute('aria-pressed',String(v===value));
+  suggest($('query').value,true)
+ }
+}
 function suggest(raw,now=false){
  cancelSearch();
  const q=raw.trim(),stamp=epoch;
  $('suggestions').hidden=!!q;
- const matched=matchCatalog(q);
+ const matched=source==='apple'?[]:matchCatalog(q);
  choices(matched);
  if(!q){
-  $('info').textContent='输入歌手或专辑名查看联想结果，也可以从下方挑选。';
+  $('info').textContent=source==='apple'?'输入歌手或专辑名查找 Apple Music 试听片段。':'输入歌手或专辑名，搜索网易云。可播放范围以网易云授权为准。';
   return
  }
  if(albumId(q)&&matched.length){
@@ -212,15 +221,16 @@ function suggest(raw,now=false){
  $('info').textContent=matched.length?'已找到 '+matched.length+' 张候选专辑，可直接点选。正在查找更多结果…':'正在搜索「'+q+'」…';
  async function run(){
   try{
-   const more=await directory.albums(q);
+   const more=await directory.albums(q,source);
    if(epoch!==stamp)return;
    const byId=new Map(matched.map(a=>[identity(a),a]));
    for(const item of more)if(!byId.has(identity(item)))byId.set(identity(item),item);
    const all=Array.from(byId.values());
    choices(all);
-   $('info').textContent=all.length?'找到 '+all.length+' 张专辑，点选后可换试听曲。':'没有找到专辑，试试歌手名或更短的关键词。'
+   const reason=directory.fallback&&more.length?directory.fallback+'，已补充 Apple Music。':'';
+   $('info').textContent=reason+(all.length?'找到 '+all.length+' 张专辑，点选后可换试听曲。':'没有找到专辑，试试更短的关键词或切换搜索来源。')
   }catch{
-   if(epoch===stamp)$('info').textContent=matched.length?'在线搜索暂不可用，以下为本地匹配。':'在线搜索暂不可用，请稍后点“搜索”重试。'
+   if(epoch===stamp)$('info').textContent=matched.length?'在线搜索暂不可用，以下为内置专辑。':'暂时无法连接，请点“搜索”重试或切换来源。'
   }
  }
  if(now)run();else delay=setTimeout(run,420)
