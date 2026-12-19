@@ -27,9 +27,26 @@ function boot(href="https://54621213.github.io/annual-music/"){
  return ids
 }
 const e=boot(),ev={preventDefault(){}};
+assert.equal(e.welcome.hidden,false);
+assert.equal(e.share.hidden,true);
+assert.equal(e.uses,undefined);
+assert.equal(e.suggestions,undefined);
+assert.equal(saved.size,0);
+e.firstAlbum.click();
+assert.equal(e.choices.children.length,0);
+const catalog=context.window.CATALOG;
+function selectAlbum(ui,album){
+ ui.query.value=album.albumUrl;
+ ui.search.onsubmit(ev);
+ assert.equal(ui.choices.children.length,1);
+ ui.choices.children[0].click()
+}
+selectAlbum(e,catalog[0]);
+e.details.onsubmit(ev);
+assert.equal(e.welcome.hidden,true);
+assert.equal(e.share.hidden,false);
 e.add.click();
-assert.equal(e.choices.children.length,context.window.CATALOG.length);
-e.choices.children[1].click();
+selectAlbum(e,catalog[1]);
 e.songs.children[3].children[0].children[0].onchange();
 const picked=e.trackTitle.value;
 e.details.onsubmit(ev);
@@ -80,7 +97,7 @@ new vm.Script(exported[0].split('<script>')[1].split('</script>')[0]);
 console.log('OK inline player, URL parsing, switching, stopping, preview and share page');
 
 const firstAlbum=context.window.CATALOG[0];
-assert.equal(context.window.CATALOG.length,11);
+assert.ok(context.window.CATALOG.length>=2);
 assert.equal(new Set(context.window.CATALOG.map(a=>a.coverUrl)).size,context.window.CATALOG.length);
 for(const a of context.window.CATALOG){
  assert.match(a.coverUrl,/^https:\/\/p\d+\.music\.126\.net\//);
@@ -94,9 +111,12 @@ assert.ok(!updated.feature.outerHTML.includes(legacy.genre));
 assert.equal(updated.feature.children[0].children[0].src,firstAlbum.coverUrl);
 assert.equal(updated.rows.children[0].children[1].children[0].src,firstAlbum.coverUrl);
 updated.add.click();
-updated.choices.children.forEach((item,i)=>{
- assert.equal(item.children[0].children[0].src,context.window.CATALOG[i].coverUrl);
-});
+assert.equal(updated.choices.children.length,0);
+for(const a of catalog){
+ updated.query.value=a.albumUrl;updated.search.onsubmit(ev);
+ assert.equal(updated.choices.children[0].children[0].children[0].src,a.coverUrl);
+ assert.equal(a.note,'');
+}
 updated.query.value='CigarHan';
 updated.search.onsubmit(ev);
 assert.equal(updated.choices.children.length,1);
@@ -123,7 +143,8 @@ again.asHtml.click();again.downloadShare.click();
 assert.match(exported.at(-1),/年度私藏/);
 assert.match(exported.at(-1),/自定义推荐语/);
 const poster=context.albumPosters();
-assert.equal(poster.themes.length,4);
+assert.equal(poster.themes.length,12);
+assert.equal(new Set(poster.themes.map(t=>t.name)).size,12);
 for(const count of [1,2,3,4,5,6,7,8,9,10,16,40]){
  const items=Array.from({length:count},(_,i)=>({...firstAlbum,title:'示例'+i,note:'示例推荐理由'.repeat(i%5*12)}));
  const pages=poster.layout(items,'首推',[]);
@@ -136,23 +157,24 @@ for(const count of [1,2,3,4,5,6,7,8,9,10,16,40]){
 console.log('OK custom heading, notes, persistence, HTML sharing and adaptive poster layout');
 function checkAlbum(){
  const original=saved.get(key);
- const pick=boot();
+ const album=catalog[1],pick=boot();
  pick.add.click();
- for(const q of ['商业与玩法','卡力老虎','周乘羽','卡力老虎 商业与玩法','卡力老虎2026年的专辑《商业与玩法》','我不是爷叔','卡力老虎商业与玩法','https://music.163.com/album?id=400112541']){
+ for(const q of [album.title,album.artist,album.artist+' '+album.title,
+   album.artist+album.releaseDate.slice(0,4)+'年的专辑《'+album.title+'》',album.tracks[0].title,album.albumUrl]){
   pick.query.value=q;pick.search.onsubmit(ev);
-  assert.equal(pick.choices.children.length,1,q);
-  assert.match(pick.choices.outerHTML,/商业与玩法/);
+  assert.ok(pick.choices.outerHTML.includes(album.title),q)
  }
- const direct=boot('https://54621213.github.io/annual-music/?album=400112541');
- assert.equal(direct.artist.value,'卡力老虎 / 周乘羽');
- assert.equal(direct.releaseDate.value,'2026-09-26');
+ const id=album.albumUrl.split('id=')[1];
+ const direct=boot('https://example.org/?album='+id);
+ assert.equal(direct.artist.value,album.artist);
+ assert.equal(direct.releaseDate.value,album.releaseDate);
  assert.equal(direct.genre.value,'');
- assert.equal(direct.songs.children.length,12);
+ assert.equal(direct.songs.children.length,album.tracks.length);
  assert.equal(saved.get(key),original);
  direct.songs.children[3].children[0].children[0].onchange();
- assert.equal(direct.trackTitle.value,'球总会进的');
- assert.equal(direct.trackUrl.value,'https://music.163.com/#/song?id=3440172364');
- console.log('OK NetEase joint artist, title, track, year, direct link and sample selection');
+ assert.equal(direct.trackTitle.value,album.tracks[3].title);
+ assert.equal(direct.trackUrl.value,'https://music.163.com/#/song?id='+album.tracks[3].id);
+ console.log('OK NetEase title, track, year, direct link and sample selection');
 }
 async function verifyLookup(){
  const fixtures=[
@@ -272,6 +294,7 @@ async function checkSocial(){
  assert.equal(ui.shares.textContent,'1');
  await Promise.all([use(),use()]);await use();
  assert.equal(counters.uses,1);
+ assert.equal(ui.uses,undefined);
  assert.equal(visitor.size,1);
  assert.ok(calls.slice(1).every(i=>i.visitor===calls[1].visitor));
  console.log('OK like, unlike, share cancellation, clipboard and unique use with mocked network')

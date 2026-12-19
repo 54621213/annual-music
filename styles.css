@@ -33,9 +33,6 @@ footer{justify-content:center;border:none;margin:8px 0 48px;padding:0}
 .transfer button{border:1px solid #c1cfc6}
 #status:empty,#exportError:empty{display:none}
 #status,#exportError{color:#98361c}
-#suggestions{margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap}
-#suggestions button{border:0;background:#eef1e8;padding:4px 12px;border-radius:20px;font-size:13px}
-#suggestions button:hover{background:#dde8d8}
 .choice .source{font-size:11px;color:#507266}
 .choice[aria-busy=true]{opacity:.6}
 .choice .art{width:62px}
@@ -69,9 +66,6 @@ header button{flex:none}
 .reactionBar svg{height:19px;width:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 #like[aria-pressed=true]{background:#f8e7dd;border-color:#e6bbac;color:#963e2e}
 #like[aria-pressed=true] svg{fill:currentColor}
-.metrics details{display:inline-block;margin-left:5px}
-.metrics details[open]{display:block;margin:8px auto}
-.metrics p{font-size:13px;text-align:left}
 #copyLink{margin:10px 0;width:100%}
 #socialMessage:not(:empty){margin:8px 0;color:#184d3d}
 /* Poster controls */
@@ -134,3 +128,22 @@ header button{flex:none}
  #editHeading{font-size:12px}
 }
 @media(max-height:530px){.previewPanel{position:static}}
+#editHeading:disabled{opacity:1;cursor:default;background:transparent}
+#editHeading:disabled [aria-hidden]{display:none}
+/* First visit */
+#welcome{background:#123f36;color:#fff9e8;border-radius:16px;display:flex;align-items:center;justify-content:space-evenly;gap:6%;padding:6% 7%;overflow:hidden}
+#welcome article{flex:1}
+#welcome small{font:600 12px system-ui;letter-spacing:.22em;color:#c0d9bc}
+#welcome h1{font-size:clamp(26px,3.25vw,44px);margin:18px 0}
+#welcome p{color:#e0e9dc}
+#firstAlbum{background:#eff4df;color:#153b30;margin-top:16px;font-weight:600;padding:12px 21px}
+#firstAlbum:hover{background:white}
+.sleeve{width:43%;position:relative;transform:rotate(-6deg);margin:1% 0}
+.sleeve svg{width:70%;display:block;position:relative;box-shadow:7px 8px 24px #051e1e77;border-radius:3px}
+.vinyl{position:absolute;top:2%;height:96%;aspect-ratio:1;right:0;border-radius:50%;box-shadow:3px 6px 14px #041c1e77;background:radial-gradient(circle,#16302c 1.5%,#efac74 2% 15%,#c76544 15.4% 23%,transparent 23.4%),repeating-radial-gradient(circle,#171f20bb 0 1px,transparent 1px 3px),conic-gradient(from 30deg,#0a1919,#45504c 12%,#0c181a 21%,#0c181a 38%,#45504c 43%,#0a1919 54%,#334847 66%,#0a1919 85%)}
+@media(max-width:740px){
+ #welcome{flex-direction:column;padding:38px 12px 32px;text-align:center;gap:30px}
+ .sleeve{width:min(70%,276px)}
+ #welcome p{font-size:clamp(12px,3.7vw,15px)}
+ #welcome h1{margin:12px 0}
+}

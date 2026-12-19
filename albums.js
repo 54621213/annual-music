@@ -1,1 +1,1 @@
-window.INITIAL_ALBUMS = [window.CATALOG[0]];
+window.INITIAL_ALBUMS = [];

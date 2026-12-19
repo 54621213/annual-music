@@ -97,7 +97,7 @@ function editable(label,value,limit,update){
  const wrap=el('label','',limit===36?'editable eyebrow':'editable reason');
  const input=el(limit===36?'input':'textarea');
  input.value=value;input.maxLength=limit;
- input.placeholder=limit===36?'填写首推标题':'写下你的推荐理由…';
+ input.placeholder=limit===36?'填写首推标题':'写下推荐理由…';
  input.setAttribute('aria-label',label);
  if(limit!==36)input.rows=2;
  function resize(){
@@ -125,6 +125,10 @@ function art(a){
 function render(){
  heading();
  const a=picks[0], feature=$('feature');feature.replaceChildren();feature.hidden=!a;
+ $('welcome').hidden=!!a;
+ $('shelf').hidden=$('rows').hidden=$('share').hidden=!a;
+ $('editHeading').disabled=!a;
+ $('editHeading').title=a?'修改署名、年份和标题':'';
  if(a){
   const copy=el('article'),play=listen('',a.trackUrl,a.trackTitle,'play',sampleFor(a)),s=el('span',a.trackTitle);
   const embedded=player.songId(url(a.trackUrl))||sampleFor(a);
@@ -142,7 +146,7 @@ function render(){
    const b=button(d<0?'↑':'↓',()=>{[picks[i],picks[i+d]]=[picks[i+d],picks[i]];save()});
    b.disabled=!picks[i+d];b.setAttribute('aria-label',(d<0?'上移':'下移')+a.title);act.append(b)
   }
-  act.append(button('移除',()=>{if(confirm('从推荐中移除《'+a.title+'》？')){picks.splice(i,1);save()}}));
+  act.append(button('移除',()=>{if(confirm('从清单中移除《'+a.title+'》？')){picks.splice(i,1);save()}}));
   r.append(el('span',String(i+1).padStart(2,'0'),'number'),art(a),m,act);rows.append(r)
  });
  if(!rows.children.length&&q)rows.append(el('p','没有符合条件的专辑。'));
@@ -204,6 +208,7 @@ function matchCatalog(q){
  if(id)return lib.filter(a=>albumId(a.albumUrl)===id);
  const clean=s=>s.normalize('NFKC').toLowerCase().replace(/[\s《》〈〉“”‘’·/，,、。:：\-]+/g,'');
  const terms=q.replace(/(\d{4})年(?:的)?(?:专辑)?/g,' $1 ').replace(/的专辑/g,' ').split(/[\s《》〈〉“”‘’·/，,、。:：\-]+/).map(clean).filter(Boolean);
+ if(!terms.length)return [];
  return lib.filter(a=>{
   const title=clean(a.title),artist=clean(a.artist);
   const names=artist+title+' '+title+artist+' '+a.artist.split('/').map(n=>clean(n)+title+' '+title+clean(n)).join(' ');
@@ -224,8 +229,7 @@ for(const [value,id] of Object.entries(sourceButtons)){
 function suggest(raw,now=false){
  cancelSearch();
  const q=raw.trim(),stamp=epoch;
- $('suggestions').hidden=!!q;
- const matched=source==='apple'?[]:matchCatalog(q);
+ const matched=!q||source==='apple'?[]:matchCatalog(q);
  choices(matched);
  if(!q){
   $('info').textContent=source==='apple'?'输入歌手或专辑名查找 Apple Music 试听片段。':'输入歌手或专辑名，搜索网易云。可播放范围以网易云授权为准。';
@@ -239,8 +243,8 @@ function suggest(raw,now=false){
   try{
    const more=await directory.albums(q,source);
    if(epoch!==stamp)return;
-   const byId=new Map(matched.map(a=>[identity(a),a]));
-   for(const item of more)if(!byId.has(identity(item)))byId.set(identity(item),item);
+   const byId=new Map(more.map(a=>[identity(a),a]));
+   for(const item of matched)byId.set(identity(item),item);
    const all=Array.from(byId.values());
    choices(all);
    const reason=directory.fallback&&more.length?directory.fallback+'，已补充 Apple Music。':'';
@@ -251,9 +255,7 @@ function suggest(raw,now=false){
  }
  if(now)run();else delay=setTimeout(run,420)
 }
-for(const text of ['卡力老虎','周杰伦','陈奕迅','Taylor Swift']){
- $('suggestions').append(button(text,()=>{$('query').value=text;suggest(text,true)}))
-}
+$('firstAlbum').onclick=start;
 $('query').oncompositionstart=()=>{composing=true;cancelSearch()};
 $('query').oncompositionend=()=>{composing=false;suggest($('query').value)};
 $('query').oninput=e=>{if(!composing&&!e.isComposing)suggest($('query').value)};
@@ -564,10 +566,14 @@ render();
 // A link can open the album picker without changing the visitor's saved list.
 if(location.href){
  const requested=new URL(location.href).searchParams.get('album');
- const selected=lib.find(a=>albumId(a.albumUrl)===requested);
+ const selected=requested&&[...picks,...lib].find(a=>albumId(a.albumUrl)===requested);
  if(selected){
   idx=picks.findIndex(a=>albumId(a.albumUrl)===requested);
   details(idx<0?selected:picks[idx]);$('edit').showModal()
+ }else if(/^[1-9]\d{0,14}$/.test(requested)){
+  start();
+  $('query').value='https://music.163.com/album?id='+requested;
+  suggest($('query').value,true)
  }
 }
 })();

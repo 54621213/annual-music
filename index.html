@@ -1,15 +1,37 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>听见 · 2026 年度专辑推荐</title><link rel="stylesheet" href="styles.css?v=studio-8">
-<body><header><a href="#" class="brand">◉　<span id="brandText">听见</span> <small id="brandSub">ALBUM NOTES</small></a><button id="share">导出分享</button><button class="dark" id="add">＋ 添加专辑</button></header>
-<main><div class="intro"><button id="editHeading" title="修改署名、年份和标题"><span id="introText">2026　 /　 年度选辑</span>　✎</button></div>
-<div id="feature"></div>
-<section id="shelf"><h2>我的推荐</h2><input id="filter" placeholder="筛选已选专辑、歌手或歌曲" aria-label="筛选清单"></section><div id="rows"></div>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>听见 · 年度音乐选辑</title><meta name="description" content="搜索专辑、选择试听曲、写下推荐理由，制作年度音乐海报或可试听的选辑网页。"><link rel="stylesheet" href="styles.css?v=edition-9">
+<body><header><a href="#" class="brand">◉　<span id="brandText">听见</span> <small id="brandSub">ALBUM NOTES</small></a><button id="share" hidden>导出分享</button><button class="dark" id="add">＋ 添加专辑</button></header>
+<main><div class="intro"><button id="editHeading" title="修改署名、年份和标题"><span id="introText">2026　 /　 年度选辑</span><span aria-hidden="true">　✎</span></button></div>
+<div id="welcome" hidden>
+ <div class="sleeve" aria-hidden="true">
+  <div class="vinyl"></div>
+  <svg viewBox="0 0 300 300" fill="none">
+   <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#b2d5ca"/><stop offset="1" stop-color="#fff0cd"/></linearGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".66" numOctaves="3" stitchTiles="stitch"/></filter>
+   </defs>
+   <path fill="url(#sky)" d="M0 0h300v300H0z"/>
+   <circle cx="192" cy="110" r="56" fill="#ed7650"/>
+   <path d="M0 169Q42 129 82 160T178 156T300 121V300H0" fill="#7bafa4"/>
+   <path d="M0 127C70 143 98 223 177 178S273 136 300 145V300H0" fill="#327978"/>
+   <path d="M0 215C96 196 93 143 236 189L300 206V300H0" fill="#195454"/>
+   <path d="M0 233Q100 181 170 213T300 205V300H0" fill="#0e3939"/>
+   <path d="M135 189Q87 195 141 197T139 211T173 227T125 252T210 300" stroke="#efd6a5" stroke-width="2"/>
+   <path d="M63 80q8-1 12 5q4-8 13-8M93 60q6 0 9 4q4-6 10-6M40 100q4 0 7 4q3-6 9-6" stroke="#133d37" stroke-width="1.6"/>
+   <path d="M0 0h300v300H0z" filter="url(#grain)" opacity=".18"/>
+   <rect x="10" y="10" width="280" height="280" stroke="#fff6da" opacity=".6"/>
+  </svg>
+ </div>
+ <article><small>ALBUM NOTES</small>
+ <h1>制作年度音乐选辑</h1>
+ <p>搜索专辑，挑一首试听曲，写下推荐理由。<br>导出一张海报，或分享可以试听的网页。</p>
+ <button id="firstAlbum">＋ 添加第一张专辑</button></article>
+</div>
+<div id="feature" hidden></div>
+<section id="shelf" hidden><h2>专辑清单</h2><input id="filter" placeholder="筛选已选专辑、歌手或歌曲" aria-label="筛选清单"></section><div id="rows"></div>
 <div class="community" aria-label="网站互动">
  <div class="reactionBar">
   <button id="like" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.6 12.6a5.6 5.6 0 0 1 7.9-7.9l.5.5.5-.5a5.6 5.6 0 0 1 7.9 7.9Z"/></svg><span id="likeLabel">点赞</span><b id="likes">—</b></button>
-  <button id="forward" title="分享网站链接，不含你的私人清单"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19c.4-7.6 4.2-11 11-11V3l8 8-8 8v-5c-5 0-8 1.6-11 5Z"/></svg>转发<b id="shares">—</b></button>
- </div>
- <div class="metrics"><b id="uses">—</b> 个浏览器编辑或导出过选辑
-  <details><summary>统计说明</summary><p>这是全站累计数据。同一个浏览器可点一次赞，再点取消。转发网站链接时，系统分享成功或复制链接成功各计一次，不代表对方已收到。使用量按编辑或导出过选辑的浏览器去重，换设备或清除数据可能重复计算。</p></details>
+  <button id="forward" title="分享编辑器链接"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19c.4-7.6 4.2-11 11-11V3l8 8-8 8v-5c-5 0-8 1.6-11 5Z"/></svg>转发<b id="shares">—</b></button>
  </div>
  <input id="copyLink" aria-label="网站链接" readonly hidden>
  <div id="socialMessage" role="status"></div>
@@ -60,7 +82,7 @@
  <div class="photoBar">
   <button id="choosePhoto">＋ 上传背景图片</button>
   <input type="file" id="photoFile" accept="image/png,image/jpeg,image/webp,image/avif" hidden>
-  <button id="usePhoto" hidden aria-pressed="false"><img id="miniPhoto" alt="">我的背景</button>
+  <button id="usePhoto" hidden aria-pressed="false"><img id="miniPhoto" alt="">自选背景</button>
  </div>
  <small id="photoInfo">仅本机处理 · JPG / PNG / WebP / AVIF · 最大 25 MB</small>
  <div id="framing" hidden>
@@ -80,13 +102,13 @@
 <button type="button" id="netSrc" aria-pressed="false">仅网易云</button>
 <button type="button" id="appleSrc" aria-pressed="false">Apple Music</button>
 </div>
-<div id="suggestions"></div><p id="info" role="status"></p><div id="choices"></div><button id="manual">手动添加专辑</button></div>
+<p id="info" role="status"></p><div id="choices"></div><button id="manual">手动添加专辑</button></div>
 <form id="details" hidden><button type="button" id="back">← 重新选专辑</button>
 <div id="songs"></div><div id="fields">
 <label>专辑名称<input id="title" required maxlength="120"></label><label>歌手<input id="artist" required maxlength="100"></label>
 <label>试听曲名<input id="trackTitle" required maxlength="140"></label><label>试听歌曲链接<input id="trackUrl" required placeholder="粘贴网易云分享内容或 HTTPS 链接"></label>
 <label class="wide">专辑链接<input id="albumUrl" required placeholder="粘贴网易云分享内容或 HTTPS 链接"></label>
-<label class="wide">推荐语<textarea id="note" rows="2" maxlength="320" placeholder="想把这张专辑推荐给谁？"></textarea></label>
+<label class="wide">推荐语<textarea id="note" rows="2" maxlength="320" placeholder="填写推荐理由（选填）"></textarea></label>
 <details class="wide"><summary>调整封面、发行日期和风格</summary><label>封面图片链接<input id="coverUrl" type="url" placeholder="https://"></label><label>发行日期<input id="releaseDate" type="date"></label><label>风格（选填）<input id="genre" maxlength="40"></label></details></div>
 <div class="save"><div id="inlinePlayer"></div><span id="preview"></span><button class="dark" id="submit">加入推荐</button></div><span id="err" role="alert"></span></form></dialog>
-<script src="catalog.js?v=albums-4"></script><script src="albums.js"></script><script src="player.js?v=share-3"></script><script src="search.js?v=cloud-7"></script><script src="poster.js?v=studio-8"></script><script src="engage.js?v=studio-8"></script><script src="app.js?v=studio-8"></script></body></html>
+<script src="catalog.js?v=edition-9"></script><script src="albums.js?v=edition-9"></script><script src="player.js?v=share-3"></script><script src="search.js?v=cloud-7"></script><script src="poster.js?v=edition-9"></script><script src="engage.js?v=edition-9"></script><script src="app.js?v=edition-9"></script></body></html>

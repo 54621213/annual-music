@@ -28,7 +28,7 @@ function engagement(){
   if(personal){liked=state.liked;used=state.used}
   $('like').setAttribute('aria-pressed',String(liked));
   $('likeLabel').textContent=liked?'已点赞':'点赞';
-  for(const name of ['likes','shares','uses'])$(name).textContent=state[name].toLocaleString('zh-CN')
+  for(const name of ['likes','shares'])$(name).textContent=state[name].toLocaleString('zh-CN')
  }
  async function request(action,extra={}){
   const id=action==='read'?visitor:identify();
@@ -43,11 +43,10 @@ function engagement(){
  const message=text=>$('socialMessage').textContent=text;
  async function refresh(){
   if(local||document.hidden||Date.now()-lastCheck<15000)return;
-  try{await request('read');if($('socialMessage').textContent.startsWith('统计暂'))message('')}
-  catch{if(version<0)message('统计暂时无法加载，稍后将自动重试。')}
+  try{await request('read')}catch{}
  }
  $('like').onclick=async()=>{
-  if(local){message('点赞统计在正式站点可用。');return}
+  if(local){message('请在正式站点点赞。');return}
   $('like').disabled=true;
   try{await request('like',{value:!liked});message('')}
   catch{message('点赞未能确认，请稍后重试。')}
@@ -59,7 +58,7 @@ function engagement(){
   const event=token();
   try{await request('share',{event})}
   catch{
-   try{await request('share',{event})}catch{message(text+' 统计未能同步。')}
+   try{await request('share',{event})}catch{}
   }
  }
  $('forward').onclick=async()=>{
