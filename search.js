@@ -6,12 +6,12 @@ function musicSearch(localServer) {
   let fallback='';
   let current;
   function cancel(){ current?.abort(); }
-  async function json(url, signal) {
+  async function json(url, signal, wait=5800) {
     if (signal.aborted) throw Error('cancelled');
     if (cache.get(url)?.until>Date.now())return cache.get(url).value;
     const timeout = new AbortController();
     const abort = () => timeout.abort();
-    const timer = setTimeout(abort, 11000);
+    const timer = setTimeout(abort, wait);
     signal.addEventListener('abort', abort, {once:true});
     try {
       if (signal.aborted) throw Error('cancelled');
@@ -33,7 +33,9 @@ function musicSearch(localServer) {
   }
   function neteaseId(text){
     try{
-      let u=new URL(text);
+      const match=String(text).match(/https:\/\/(?:[ym]\.)?music\.163\.com\/(?:#\/)?(?:m\/)?album\?[^\s，。》）]+/i);
+      if(!match)return '';
+      let u=new URL(match[0]);
       if(!['music.163.com','y.music.163.com','m.music.163.com'].includes(u.hostname))return '';
       if(u.hash.startsWith('#/'))u=new URL(u.hash.slice(1),u);
       const id=u.searchParams.get('id');
@@ -64,38 +66,93 @@ function musicSearch(localServer) {
     if(year)albums.sort((a,b)=>Number(b.releaseDate?.startsWith(year)||false)-Number(a.releaseDate?.startsWith(year)||false));
     return albums;
   }
-  async function albums(q,provider='auto'){
+  async function apple(q,signal){
+    const term=encodeURIComponent(normalizeQuery(q));
+    let available=false;
+    async function region(country){
+      const {results}=await json(endpoint+'search?term='+term+'&country='+country+'&media=music&entity=album&limit=32',signal,3600);
+      available=true;
+      const items=results.filter(r=>r.collectionId&&r.artistName&&r.collectionName&&r.collectionViewUrl).map(r=>({
+          title:r.collectionName,artist:r.artistName,albumUrl:r.collectionViewUrl,
+          appleId:r.collectionId,store:country,releaseDate:(r.releaseDate||'').slice(0,10),
+          coverUrl:(r.artworkUrl100||'').replace('100x100bb','800x800bb'),
+          count:r.trackCount,tracks:[]
+        }));
+      if(!items.length)throw Error('empty');
+      return items
+    }
+    try{
+      return await Promise.any(['tw','us'].map(region))
+    }catch{
+      if(!available||signal.aborted)throw Error('unavailable');
+      return []
+    }
+  }
+  // Keep only album metadata, not query strings, in the browser cache.
+  const storeKey='tingjian:albums:v1';
+  let recent=[];
+  try{
+    const data=JSON.parse(localStorage.getItem(storeKey)||'[]');
+    if(Array.isArray(data))recent=data.filter(a=>a&&a.until>Date.now()&&neteaseId(a.albumUrl)&&
+      typeof a.title==='string'&&typeof a.artist==='string'&&typeof a.releaseDate==='string'&&
+      Array.isArray(a.tracks)&&a.tracks.every(t=>t&&typeof t.title==='string'&&/^\d+$/.test(t.id))).slice(0,100)
+  }catch{}
+  function remember(items){
+    if(!items.length)return;
+    const byId=new Map(recent.map(a=>[neteaseId(a.albumUrl),a]));
+    for(const a of items.slice(0,24)){
+      const id=neteaseId(a.albumUrl);
+      if(!id||(!a.tracks.length&&byId.get(id)?.tracks.length))continue;
+      byId.delete(id);
+      byId.set(id,{...a,releaseDate:a.releaseDate||'',until:Date.now()+(a.tracks.length?604800000:86400000)})
+    }
+    const all=Array.from(byId.values()).reverse();
+    recent=all.filter(a=>a.tracks.length).slice(0,30).concat(all.filter(a=>!a.tracks.length).slice(0,70)).reverse();
+    try{
+      const text=JSON.stringify(recent);
+      if(text.length<=170000)localStorage.setItem(storeKey,text)
+    }catch{}
+  }
+  async function albums(q,provider='auto',onEarly,haveLocal=false){
     const signal=request();
     fallback='';
-    if(provider!=='apple'){
-      try{
-        const data=await netease(q,signal);
-        if(data.length||provider==='netease'||/^https?:/i.test(q))return data;
-        fallback='网易云没有匹配结果';
-      }catch(e){
-        if(signal.aborted||provider==='netease'||/^https?:/i.test(q))throw e;
-        fallback='网易云搜索暂不可用';
-      }
+    if(provider==='apple')return /https?:\/\//i.test(q)?[]:apple(q,signal);
+    const allowApple=provider==='auto'&&!haveLocal&&!/https?:\/\//i.test(q);
+    let supplement,timer,done=false;
+    function startApple(){
+      if(!supplement)supplement=apple(q,signal).catch(()=>null);
+      return supplement
     }
-    if(/https?:\/\//i.test(q))return [];
-
-    for(const country of ['tw','us']){
-      const uri=endpoint+'search?term='+encodeURIComponent(q)+'&country='+country+'&media=music&entity=album&limit=32';
-      const {results}=await json(uri,signal);
-      const found=results.filter(r=>r.collectionId && r.artistName && r.collectionName && r.collectionViewUrl);
-      if(found.length)return found.map(r=>({
-        title:r.collectionName,artist:r.artistName,albumUrl:r.collectionViewUrl,
-        appleId:r.collectionId,store:country,releaseDate:(r.releaseDate||'').slice(0,10),
-        coverUrl:(r.artworkUrl100||'').replace('100x100bb','800x800bb'),
-        count:r.trackCount,tracks:[]
-      }));
+    if(allowApple&&onEarly){
+      timer=setTimeout(async()=>{
+        if(done||signal.aborted)return;
+        const items=await startApple();
+        if(!done&&!signal.aborted&&items?.length)onEarly(items)
+      },1250)
     }
-    return [];
+    try{
+      const data=await netease(q,signal);
+      if(signal.aborted)throw Error('cancelled');
+      remember(data);
+      if(data.length||!allowApple)return data;
+      fallback='网易云没有匹配结果'
+    }catch(e){
+      if(signal.aborted||!allowApple)throw e;
+      fallback='网易云连接较慢'
+    }finally{
+      done=true;clearTimeout(timer)
+    }
+    const other=await startApple();
+    if(!other||(!other.length&&fallback==='网易云连接较慢'))throw Error('unavailable');
+    return other
   }
   async function full(a){
     const signal=request();
     if(!a.appleId){
+      const saved=recent.find(item=>item.until>Date.now()&&item.tracks.length&&neteaseId(item.albumUrl)===neteaseId(a.albumUrl));
+      if(saved)return saved;
       const [item]=await netease(a.albumUrl,signal);
+      if(item?.tracks?.length&&!signal.aborted)remember([item]);
       return item;
     }
     const query='lookup?id='+a.appleId+'&country='+a.store+'&entity=song&limit=200';
@@ -106,5 +163,5 @@ function musicSearch(localServer) {
     const first=tracks.find(t=>t.preview)||tracks[0];
     return {...a,tracks,trackTitle:first?.title||'',trackUrl:first?.page||''};
   }
-  return {albums,full,cancel,get fallback(){return fallback}};
+  return {albums,full,cancel,get recent(){return recent.filter(item=>item.until>Date.now())},get fallback(){return fallback}};
 }

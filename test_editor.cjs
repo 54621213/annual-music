@@ -99,7 +99,9 @@ new vm.Script(exported[0].split('<script>')[1].split('</script>')[0]);
 console.log('OK inline player, URL parsing, switching, stopping, preview and share page');
 
 const firstAlbum=context.window.CATALOG[0];
-assert.ok(context.window.CATALOG.length>=2);
+assert.ok(context.window.CATALOG.length>=400);
+assert.equal(context.window.CATALOG.length,new Set(context.window.CATALOG.map(a=>a.albumUrl)).size);
+assert.ok(context.window.CATALOG.every(a=>a.tracks.length&&a.tracks.every(t=>t.title&&/^\d+$/.test(t.id))));
 assert.equal(new Set(context.window.CATALOG.map(a=>a.coverUrl)).size,context.window.CATALOG.length);
 for(const a of context.window.CATALOG){
  assert.match(a.coverUrl,/^https:\/\/p\d+\.music\.126\.net\//);
@@ -114,9 +116,9 @@ assert.equal(updated.feature.children[0].children[0].src,firstAlbum.coverUrl);
 assert.equal(updated.rows.children[0].children[1].children[0].src,firstAlbum.coverUrl);
 updated.add.click();
 assert.equal(updated.choices.children.length,0);
-for(const a of catalog){
+for(const a of [catalog[0],catalog.at(-1)]){
  updated.query.value=a.albumUrl;updated.search.onsubmit(ev);
- assert.equal(updated.choices.children[0].children[0].children[0].src,a.coverUrl);
+ assert.equal(updated.choices.children[0].children[0].children[0].src,a.coverUrl.replace('param=800y800','param=140y140'));
  assert.equal(a.note,'');
 }
 updated.query.value='CigarHan';
@@ -209,10 +211,36 @@ async function verifyLookup(){
  assert.equal(first[0].title,'云端选辑');
  assert.equal((await netSearch.full(first[0])).tracks[0].id,'987654');
  assert.ok(calls.every(u=>u.includes('/api/lookup?')));
+ const cached=context.musicSearch(false);
+ assert.equal((await cached.full(first[0])).tracks[0].title,'第二首');
+ assert.equal(calls.length,2);
+ const offline=boot();
+ offline.add.click();
+ offline.netSrc.click();
+ offline.query.value='云端选辑';offline.search.onsubmit(ev);
+ offline.choices.children[0].click();
+ assert.equal(offline.trackTitle.value,'第二首');
+ assert.equal(offline.trackUrl.value,'https://music.163.com/#/song?id=987654');
+ console.log('OK stored tracks selectable after reload without network');
+ const offlineSearch=context.musicSearch(false);
  context.fetch=async u=>({ok:true,json:async()=>u.includes('itunes.apple.com')?{results:fixtures.slice(0,1)}:[]});
- assert.equal((await netSearch.albums('独立搜索','netease')).length,0);
- assert.equal((await netSearch.albums('独立搜索'))[0].appleId,12);
- assert.ok(netSearch.fallback);
+ assert.equal((await offlineSearch.albums('独立搜索','netease')).length,0);
+ assert.equal((await offlineSearch.albums('独立搜索'))[0].appleId,12);
+ assert.ok(offlineSearch.fallback);
+ let resolveSlow,early=[];
+ context.fetch=async u=>u.includes('itunes.apple.com')?
+   {ok:true,json:async()=>({results:fixtures.slice(0,1)})}:
+   new Promise(resolve=>{resolveSlow=resolve});
+ const pending=offlineSearch.albums('慢速搜索','auto',items=>{early=items});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(early[0].appleId,12);
+ resolveSlow({ok:true,json:async()=>[netAlbum]});
+ assert.equal((await pending)[0].title,netAlbum.title);
+ const only=[];
+ context.fetch=async u=>{only.push(u);throw Error('offline')};
+ await assert.rejects(offlineSearch.albums('断网搜索','netease',()=>assert.fail()));
+ assert.equal(only.length,1);
+ assert.ok(!only[0].includes('itunes.apple.com'));
  console.log('OK NetEase priority, provider selection, track IDs, Apple Music fallback and restoration');
 }
 verifyLookup().then(checkAlbum).catch(e=>{console.error(e);process.exitCode=1});

@@ -110,7 +110,7 @@ function editable(label,value,limit,update){
  wrap.append(input,icon);
  return wrap
 }
-function art(a){
+function art(a,thumbnail=false){
  const box=el('div','','art');
  const src=url(a.coverUrl)||originals.get(albumId(a.albumUrl));
  if(!src){box.textContent='暂无封面';return box}
@@ -118,7 +118,8 @@ function art(a){
  img.alt='《'+a.title+'》专辑封面';
  img.referrerPolicy='no-referrer';
  img.onerror=()=>{img.remove();box.textContent='封面暂不可用'};
- img.src=src;
+ if(thumbnail)img.loading='lazy';
+ img.src=thumbnail&&/^https:\/\/p\d+\.music\.126\.net\//.test(src)?src.replace('param=800y800','param=140y140'):src;
  box.append(img);
  return box
 }
@@ -182,7 +183,11 @@ function choices(arr){
     if(idx>=0){$('info').textContent='这张已在清单中，请另选一张。';return}
     idx=j;details(picks[j]);return
    }
-   if(a.tracks?.length){details(a);return}
+   if(a.tracks?.length){
+    const first=a.tracks[0];
+    details({...a,trackTitle:a.trackTitle||first.title,trackUrl:a.trackUrl||first.page||song(first.id)});
+    return
+   }
    const stamp=epoch;
    $('info').textContent='正在读取《'+a.title+'》的曲目…';
    b.setAttribute('aria-busy','true');
@@ -195,27 +200,47 @@ function choices(arr){
      return
     }
    }catch{}finally{b.setAttribute('aria-busy','false')}
-   if(epoch===stamp){$('info').textContent='曲目暂时无法加载，请重新点选或换一张专辑。'}
+   if(epoch===stamp){$('info').textContent='曲目加载失败，请重新点选，或换一个网络再试。'}
   },'choice');
   const desc=el('span',a.title);
   desc.append(el('small',[a.artist,a.releaseDate?.slice(0,4)].filter(Boolean).join(' · ')),
     el('small',[provider(a),(a.count||a.tracks?.length)?(a.count||a.tracks.length)+' 首':'',j>=0?'已选':''].filter(Boolean).join(' · '),'source'));
-  b.append(art(a),desc);$('choices').append(b)
+  const cover=art(a,true);
+  b.append(cover,desc);$('choices').append(b)
  })
 }
+const words=s=>s.normalize('NFKC').toLowerCase().replace(/[\s《》〈〉“”‘’·/，,、。:：\-]+/g,'');
+const searchText=new WeakMap();
+function indexAlbum(a){
+ if(searchText.has(a))return searchText.get(a);
+ const title=words(a.title),artist=words(a.artist);
+ const names=artist+title+' '+title+artist+' '+a.artist.split('/').map(n=>words(n)+title+' '+title+words(n)).join(' ');
+ const year=a.releaseDate?.slice(0,4)||'';
+ const text=names+' '+year+'年 '+a.tracks.map(t=>words(t.title)).join(' ');
+ const entry={title,artist,text};
+ searchText.set(a,entry);
+ return entry
+}
+const byAlbumId=new Map(lib.map(a=>[albumId(a.albumUrl),a]));
 function matchCatalog(q){
  const id=albumId(q);
- if(id)return lib.filter(a=>albumId(a.albumUrl)===id);
- const clean=s=>s.normalize('NFKC').toLowerCase().replace(/[\s《》〈〉“”‘’·/，,、。:：\-]+/g,'');
- const terms=q.replace(/(\d{4})年(?:的)?(?:专辑)?/g,' $1 ').replace(/的专辑/g,' ').split(/[\s《》〈〉“”‘’·/，,、。:：\-]+/).map(clean).filter(Boolean);
+ const known=new Map(byAlbumId);
+ for(const a of [...directory.recent,...picks]){
+  const key=albumId(a.albumUrl);
+  if(!key||(!a.tracks?.length&&known.get(key)?.tracks.length))continue;
+  known.set(key,a)
+ }
+ if(id)return known.has(id)?[known.get(id)]:[];
+ const pool=Array.from(known.values());
+ const terms=q.replace(/(\d{4})年(?:的)?(?:专辑)?/g,' $1 ').replace(/的专辑/g,' ').split(/[\s《》〈〉“”‘’·/，,、。:：\-]+/).map(words).filter(Boolean);
  if(!terms.length)return [];
- return lib.filter(a=>{
-  const title=clean(a.title),artist=clean(a.artist);
-  const names=artist+title+' '+title+artist+' '+a.artist.split('/').map(n=>clean(n)+title+' '+title+clean(n)).join(' ');
-  const year=a.releaseDate?.slice(0,4)||'';
-  const text=names+' '+year+'年 '+a.tracks.map(t=>clean(t.title)).join(' ');
-  return terms.every(term=>text.includes(term))
- })
+ const rank=a=>{
+  const {title,artist}=indexAlbum(a);
+  const exact=terms.includes(title)||terms.includes(artist);
+  return (exact?4:0)+(a.tracks.length?2:0)+(title.startsWith(terms[0])||artist.startsWith(terms[0])?1:0)
+ };
+ return pool.filter(a=>terms.every(term=>indexAlbum(a).text.includes(term)))
+   .sort((a,b)=>rank(b)-rank(a)).slice(0,36)
 }
 let source='auto';
 const sourceButtons={auto:'autoSrc',netease:'netSrc',apple:'appleSrc'};
@@ -235,25 +260,41 @@ function suggest(raw,now=false){
   $('info').textContent=source==='apple'?'输入歌手或专辑名查找 Apple Music 试听片段。':'输入歌手或专辑名，搜索网易云。可播放范围以网易云授权为准。';
   return
  }
- if(albumId(q)&&matched.length){
+ if(albumId(q)&&matched[0]?.tracks.length){
   $('info').textContent='已匹配网易云专辑，点选后可换试听曲。';return
  }
  $('info').textContent=matched.length?'已找到 '+matched.length+' 张候选专辑，可直接点选。正在查找更多结果…':'正在搜索「'+q+'」…';
  async function run(){
   try{
-   const more=await directory.albums(q,source);
+   const more=await directory.albums(q,source,early=>{
+    if(epoch!==stamp)return;
+    choices(early);
+    $('info').textContent='正在连接网易云，先显示 Apple Music 试听结果。'
+   },matched.some(a=>a.tracks?.length));
    if(epoch!==stamp)return;
-   const byId=new Map(more.map(a=>[identity(a),a]));
-   for(const item of matched)byId.set(identity(item),item);
+   const ready=matched.filter(a=>a.tracks.length);
+   const byId=new Map(ready.slice(0,6).map(a=>[identity(a),a]));
+   for(const item of [...more,...matched])if(!byId.has(identity(item))||item.tracks.length)byId.set(identity(item),item);
    const all=Array.from(byId.values());
+   if(!more.length&&ready.length===matched.length&&ready.length){
+    $('info').textContent='找到 '+ready.length+' 张网易云专辑，可直接点选。';return
+   }
    choices(all);
    const reason=directory.fallback&&more.length?directory.fallback+'，已补充 Apple Music。':'';
    $('info').textContent=reason+(all.length?'找到 '+all.length+' 张专辑，点选后可换试听曲。':'没有找到专辑，试试更短的关键词或切换搜索来源。')
   }catch{
-   if(epoch===stamp)$('info').textContent=matched.length?'在线搜索暂不可用，以下为内置专辑。':'暂时无法连接，请点“搜索”重试或切换来源。'
+   if(epoch!==stamp)return;
+   const offline=matched.filter(a=>a.tracks.length);
+   if(offline.length){
+    choices(offline);$('info').textContent='在线查询未完成，已有 '+offline.length+' 张网易云专辑可直接选曲。';
+   }else{
+    choices([]);
+    $('info').textContent=source==='netease'?'网易云连接超时，请重试或切换到网易云优先。':
+      source==='apple'?'Apple Music 连接超时，请重试或切换来源。':'当前网络无法完成查询，请重试或手动添加专辑。'
+   }
   }
  }
- if(now)run();else delay=setTimeout(run,420)
+ if(now)run();else delay=setTimeout(run,260)
 }
 $('firstAlbum').onclick=start;
 $('query').oncompositionstart=()=>{composing=true;cancelSearch()};
@@ -566,7 +607,7 @@ render();
 // A link can open the album picker without changing the visitor's saved list.
 if(location.href){
  const requested=new URL(location.href).searchParams.get('album');
- const selected=requested&&[...picks,...lib].find(a=>albumId(a.albumUrl)===requested);
+ const selected=requested&&(picks.find(a=>albumId(a.albumUrl)===requested)||byAlbumId.get(requested));
  if(selected){
   idx=picks.findIndex(a=>albumId(a.albumUrl)===requested);
   details(idx<0?selected:picks[idx]);$('edit').showModal()
