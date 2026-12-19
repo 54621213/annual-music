@@ -19,16 +19,16 @@ class Tag{
 }
 let handleClick,context;
 const saved=new Map(),exported=[];
-function boot(){
+function boot(href="https://54621213.github.io/annual-music/"){
  const ids=Object.fromEntries([...read('index.html').matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new Tag('div')]));
- const ctx={document:{head:new Tag('head'),addEventListener(k,fn){if(k==='click')handleClick=fn},body:new Tag('body'),getElementById:k=>ids[k],createElement:t=>new Tag(t)},window:{},location:{hostname:'local'},localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},confirm:()=>true,URL,AbortController,clearTimeout,Blob:class extends Blob{constructor(parts,o){super(parts,o);exported.push(parts.join(''))}},setTimeout:fn=>fn()};
+ const ctx={document:{head:new Tag('head'),addEventListener(k,fn){if(k==='click')handleClick=fn},body:new Tag('body'),getElementById:k=>ids[k],createElement:t=>new Tag(t)},window:{},location:{hostname:'local',href},localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},confirm:()=>true,URL,AbortController,clearTimeout,Blob:class extends Blob{constructor(parts,o){super(parts,o);exported.push(parts.join(''))}},setTimeout:fn=>fn()};
  for(const file of ['catalog.js','albums.js','player.js','search.js','poster.js','app.js'])vm.runInNewContext(read(file),ctx);
  context=ctx;
  return ids
 }
 const e=boot(),ev={preventDefault(){}};
 e.add.click();
-assert.equal(e.choices.children.length,10);
+assert.equal(e.choices.children.length,context.window.CATALOG.length);
 e.choices.children[1].click();
 e.songs.children[3].children[0].children[0].onchange();
 const picked=e.trackTitle.value;
@@ -80,8 +80,8 @@ new vm.Script(exported[0].split('<script>')[1].split('</script>')[0]);
 console.log('OK inline player, URL parsing, switching, stopping, preview and share page');
 
 const firstAlbum=context.window.CATALOG[0];
-assert.equal(context.window.CATALOG.length,10);
-assert.equal(new Set(context.window.CATALOG.map(a=>a.coverUrl)).size,10);
+assert.equal(context.window.CATALOG.length,11);
+assert.equal(new Set(context.window.CATALOG.map(a=>a.coverUrl)).size,context.window.CATALOG.length);
 for(const a of context.window.CATALOG){
  assert.match(a.coverUrl,/^https:\/\/p\d+\.music\.126\.net\//);
  assert.ok(!a.genre&&!a.category);
@@ -134,6 +134,26 @@ for(const count of [1,2,3,4,5,6,7,8,9,10,16,40]){
  }
 }
 console.log('OK custom heading, notes, persistence, HTML sharing and adaptive poster layout');
+function checkAlbum(){
+ const original=saved.get(key);
+ const pick=boot();
+ pick.add.click();
+ for(const q of ['商业与玩法','卡力老虎','周乘羽','卡力老虎 商业与玩法','卡力老虎2026年的专辑《商业与玩法》','我不是爷叔','卡力老虎商业与玩法','https://music.163.com/album?id=400112541']){
+  pick.query.value=q;pick.search.onsubmit(ev);
+  assert.equal(pick.choices.children.length,1,q);
+  assert.match(pick.choices.outerHTML,/商业与玩法/);
+ }
+ const direct=boot('https://54621213.github.io/annual-music/?album=400112541');
+ assert.equal(direct.artist.value,'卡力老虎 / 周乘羽');
+ assert.equal(direct.releaseDate.value,'2026-09-26');
+ assert.equal(direct.genre.value,'');
+ assert.equal(direct.songs.children.length,12);
+ assert.equal(saved.get(key),original);
+ direct.songs.children[3].children[0].children[0].onchange();
+ assert.equal(direct.trackTitle.value,'球总会进的');
+ assert.equal(direct.trackUrl.value,'https://music.163.com/#/song?id=3440172364');
+ console.log('OK NetEase joint artist, title, track, year, direct link and sample selection');
+}
 async function verifyLookup(){
  const fixtures=[
   {collectionName:'远山',artistName:'某歌手',collectionId:12,collectionViewUrl:'https://music.apple.com/tw/album/test/12',artworkUrl100:'https://example.com/100x100bb.jpg'},
@@ -155,4 +175,4 @@ async function verifyLookup(){
  assert.equal(restored.rows.children[1].children[2].children[2]['data-preview'],fixtures[1].previewUrl);
  console.log('OK search, automatic song selection, Apple Music preview and backup restoration');
 }
-verifyLookup().catch(e=>{console.error(e);process.exitCode=1});
+verifyLookup().then(checkAlbum).catch(e=>{console.error(e);process.exitCode=1});

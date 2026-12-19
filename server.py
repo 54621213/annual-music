@@ -26,11 +26,12 @@ def lookup(q):
     rows=[data['album']] if direct else data.get('result',{}).get('albums',[])
     result=[]
     for a in rows:
-        album=dict(title=a['name'],artist=a['artist']['name'],albumUrl='https://music.163.com/#/album?id='+str(a['id']),coverUrl=artwork(a),releaseDate='',tracks=[])
+        names=' / '.join(v['name'] for v in a.get('artists') or [a['artist']])
+        album=dict(title=a['name'],artist=names,albumUrl='https://music.163.com/#/album?id='+str(a['id']),coverUrl=artwork(a),releaseDate='',tracks=[])
         if a.get('publishTime'):
             album['releaseDate']=str(datetime.datetime.fromtimestamp(a['publishTime']/1000,datetime.timezone(datetime.timedelta(hours=8))).date())
         if direct:
-            album['tracks']=[dict(title=t['name'],id=str(t['id']),by=' / '.join(v['name'] for v in t['ar']),ms=t['dt']) for t in data['songs']]
+            album['tracks']=[dict(title=t['name'],id=str(t['id']),by=' / '.join(v['name'] for v in t['ar']),ms=t['dt'],number=t.get('no')) for t in data['songs']]
         result.append(album)
     return result
 class Handler(BaseHTTPRequestHandler):

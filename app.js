@@ -53,7 +53,7 @@ function normalize(a){
  if(!a.genreEdited && oldDefaults[id]===entry.genre)entry.genre='';
  entry.genreEdited=!!entry.genre;
  entry.coverUrl=url(entry.coverUrl)||originals.get(id)||'';
- entry.tracks=(a.tracks||[]).map(t=>({id:String(t.id),title:t.title,ms:Number(t.ms)||0,by:String(t.by||''),page:url(t.page),preview:player.sample(t.preview)}));
+ entry.tracks=(a.tracks||[]).map(t=>({id:String(t.id),title:t.title,ms:Number(t.ms)||0,number:Number(t.number)||undefined,by:String(t.by||''),page:url(t.page),preview:player.sample(t.preview)}));
  return entry
 }
 function validate(arr){
@@ -179,21 +179,37 @@ function choices(arr){
   },'choice');
   const desc=el('span',a.title);
   desc.append(el('small',[a.artist,a.releaseDate?.slice(0,4)].filter(Boolean).join(' · ')),
-    el('small',[provider(a),a.count?a.count+' 首':'',j>=0?'已选':''].filter(Boolean).join(' · '),'source'));
+    el('small',[provider(a),(a.count||a.tracks?.length)?(a.count||a.tracks.length)+' 首':'',j>=0?'已选':''].filter(Boolean).join(' · '),'source'));
   b.append(art(a),desc);$('choices').append(b)
+ })
+}
+function matchCatalog(q){
+ const id=albumId(q);
+ if(id)return lib.filter(a=>albumId(a.albumUrl)===id);
+ const clean=s=>s.normalize('NFKC').toLowerCase().replace(/[\s《》〈〉“”‘’·/，,、。:：\-]+/g,'');
+ const terms=q.replace(/(\d{4})年(?:的)?(?:专辑)?/g,' $1 ').replace(/的专辑/g,' ').split(/[\s《》〈〉“”‘’·/，,、。:：\-]+/).map(clean).filter(Boolean);
+ return lib.filter(a=>{
+  const title=clean(a.title),artist=clean(a.artist);
+  const names=artist+title+' '+title+artist+' '+a.artist.split('/').map(n=>clean(n)+title+' '+title+clean(n)).join(' ');
+  const year=a.releaseDate?.slice(0,4)||'';
+  const text=names+' '+year+'年 '+a.tracks.map(t=>clean(t.title)).join(' ');
+  return terms.every(term=>text.includes(term))
  })
 }
 function suggest(raw,now=false){
  cancelSearch();
  const q=raw.trim(),stamp=epoch;
  $('suggestions').hidden=!!q;
- const matched=lib.filter(a=>[a.title,a.artist,a.albumUrl].join(' ').toLowerCase().includes(q.toLowerCase()));
+ const matched=matchCatalog(q);
  choices(matched);
  if(!q){
   $('info').textContent='输入歌手或专辑名查看联想结果，也可以从下方挑选。';
   return
  }
- $('info').textContent='正在搜索「'+q+'」…';
+ if(albumId(q)&&matched.length){
+  $('info').textContent='已匹配网易云专辑，点选后可换试听曲。';return
+ }
+ $('info').textContent=matched.length?'已找到 '+matched.length+' 张候选专辑，可直接点选。正在查找更多结果…':'正在搜索「'+q+'」…';
  async function run(){
   try{
    const more=await directory.albums(q);
@@ -209,7 +225,7 @@ function suggest(raw,now=false){
  }
  if(now)run();else delay=setTimeout(run,420)
 }
-for(const text of ['周杰伦','陈奕迅','Taylor Swift']){
+for(const text of ['卡力老虎','周杰伦','陈奕迅','Taylor Swift']){
  $('suggestions').append(button(text,()=>{$('query').value=text;suggest(text,true)}))
 }
 $('query').oncompositionstart=()=>{composing=true;cancelSearch()};
@@ -250,7 +266,7 @@ function details(a){
  $('err').textContent='';$('submit').textContent=idx<0?'加入推荐':'保存修改';
  fields.forEach(k=>$(k).value=a[k]||'');updateCover();preview();$('songs').replaceChildren();
  (a.tracks||[]).forEach((t,i)=>{
-  const r=el('div','','song'),l=el('label'),radio=el('input'),caption=el('span',String(i+1).padStart(2,'0')+'　'+t.title);
+  const r=el('div','','song'),l=el('label'),radio=el('input'),caption=el('span',String(t.number||i+1).padStart(2,'0')+'　'+t.title);
   radio.type='radio';radio.name='sample';radio.checked=a.trackUrl===(t.page||song(t.id));
   radio.onchange=()=>{$('trackTitle').value=t.title;$('trackUrl').value=t.page||song(t.id);preview()};
   l.append(radio,caption);r.append(l,listen('▶ 试听',t.page||song(t.id),t.title,'listen',player.sample(t.preview)));$('songs').append(r)
@@ -355,4 +371,13 @@ $('downloadShare').onclick=()=>{
 };
 
 render();
+// A link can open the album picker without changing the visitor's saved list.
+if(location.href){
+ const requested=new URL(location.href).searchParams.get('album');
+ const selected=lib.find(a=>albumId(a.albumUrl)===requested);
+ if(selected){
+  idx=picks.findIndex(a=>albumId(a.albumUrl)===requested);
+  details(idx<0?selected:picks[idx]);$('edit').showModal()
+ }
+}
 })();
