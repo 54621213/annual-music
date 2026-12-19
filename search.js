@@ -17,7 +17,7 @@ function musicSearch(localServer) {
     try {
       if (signal.aborted) throw Error('cancelled');
       const res = await fetch(url, {signal:timeout.signal,referrerPolicy:'no-referrer'});
-      if (!res.ok) throw Error('unavailable');
+      if (!res.ok) throw Object.assign(Error('unavailable'),{status:res.status});
       const obj = await res.json();
       if (cache.size >= 80) cache.delete(cache.keys().next().value);
       if (!Array.isArray(obj)||obj.length)cache.set(url,{value:obj,until:Date.now()+300000});
@@ -56,9 +56,9 @@ function musicSearch(localServer) {
     const cancelGroup=()=>group.abort();
     if(signal.aborted)throw Error('cancelled');
     signal.addEventListener('abort',cancelGroup,{once:true});
-    async function attempt(index){
+    async function attempt(index,wait){
       const url=routes[index]+params;
-      const items=await json(url,group.signal);
+      const items=await json(url,group.signal,wait);
       if(group.signal.aborted)throw Error('cancelled');
       const valid=Array.isArray(items)&&items.every(a=>a?.artist&&a.title&&
         neteaseId(a.albumUrl)&&Array.isArray(a.tracks));
@@ -68,12 +68,27 @@ function musicSearch(localServer) {
       }
       return {items,index};
     }
+    // Retry a broken connection once while the other route is still running.
+    async function run(index){
+      try{
+        return await attempt(index,index===0?4800:5800);
+      }catch(e){
+        release();
+        const transient=['TypeError','AbortError'].includes(e.name)||[502,503,504].includes(e.status);
+        if(index!==0||group.signal.aborted||!transient)throw e;
+        await new Promise(resolve=>{
+          const retry=setTimeout(resolve,450);
+          group.signal.addEventListener('abort',()=>{clearTimeout(retry);resolve()},{once:true});
+        });
+        return attempt(index,3200);
+      }
+    }
     let timer,release;
     const delay=new Promise(resolve=>{release=resolve;timer=setTimeout(resolve,1000)});
     group.signal.addEventListener('abort',release,{once:true});
     try{
-      const primary=attempt(first).catch(e=>{release();throw e});
-      const backup=delay.then(()=>attempt(1-first));
+      const primary=run(first);
+      const backup=delay.then(()=>run(1-first));
       const {items,index}=await Promise.any([primary,backup]);
       if(signal.aborted)throw Error('cancelled');
       preferred=index;

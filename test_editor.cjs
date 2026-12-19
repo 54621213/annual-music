@@ -398,6 +398,14 @@ async function checkRoutes(){
  await assert.rejects(next);
  assert.equal(started,1);
  assert.equal(aborted,2);
+ let tries=0;
+ ctx.fetch=async url=>{
+  if(url.includes('vercel.app'))throw Error('unreachable');
+  if(++tries===1)throw TypeError('connection reset');
+  return ok([album]);
+ };
+ assert.equal((await search.albums('连接恢复','netease'))[0].title,album.title);
+ assert.equal(tries,2);
  ctx.fetch=async()=>ok({error:'unexpected'});
  await assert.rejects(search.albums('格式错误','netease'));
  console.log('OK search and track failover, cached hits, slow route, cancellation and invalid responses');
