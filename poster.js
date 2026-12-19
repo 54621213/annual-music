@@ -1,4 +1,4 @@
-// All poster measurements use a 1200px design width, including the live preview.
+// The preview and download share the same canvas and layout coordinates.
 function albumPosters(){
  const themes=[
   {name:'青山薄雾',paper:'#f4f3e7',sky:'#bdd8cb',ink:'#153f38',muted:'#365f55',accent:'#ab4830',land:['#b7cfc0','#79aaa0','#397976','#175453']},
@@ -181,35 +181,141 @@ function albumPosters(){
   for(const sheet of pages)sheet.height+=218;
   return pages
  }
- function paint(canvas,page,index){
-  const h=page.height,t=themes[index];
-  const scale=Math.min(1,8000/h);
-  canvas.width=Math.floor(1200*scale);canvas.height=Math.floor(h*scale);
-  const c=canvas.getContext('2d');c.scale(scale,scale);
-  background(c,index,h);
-  c.textBaseline='middle';c.textAlign='left';c.fillStyle=t.ink;
-  c.font='600 24px '+sans;c.fillText('听 见     /     A L B U M   N O T E S',88,85);
-  c.font='bold 84px '+serif;c.fillText('年度选辑',83,186);
-  c.font='italic 68px Georgia, serif';c.fillText('2026',460,191);
-  c.fillStyle=t.ink+'65';c.fillRect(88,267,1024,2);
-  c.textAlign='center';
-  for(const row of page.rows)for(const cell of row.cells){
-   const {cx,size,image,blocks}=cell;
-   const x=cx-size/2,y=row.top;
-   c.save();c.shadowColor='#0c1b2536';c.shadowBlur=26;c.shadowOffsetY=12;
-   c.fillStyle=t.paper;c.fillRect(x-6,y-6,size+12,size+12);c.restore();
-   if(image){
-    const ratio=size/Math.max(image.naturalWidth,image.naturalHeight);
-    const w=image.naturalWidth*ratio,hh=image.naturalHeight*ratio;
-    c.drawImage(image,cx-w/2,y+(size-hh)/2,w,hh)
-   }else{
-    c.fillStyle=t.muted;c.font='26px '+sans;c.fillText('暂无封面',cx,y+size/2)
+ // For a fixed aspect ratio, paginate when a row would become too small to read.
+ function customLayout(albums,caption,images,ratio){
+  if(!ratio)return layout(albums,caption,images);
+  const c=document.createElement('canvas').getContext('2d');
+  const landscape=ratio>1.12;
+  const width=landscape?Math.round(1200*ratio):1200;
+  const height=landscape?1200:Math.round(width/ratio);
+  const start=landscape?232:286,limit=height-start-72;
+  const portrait=ratio<=.8;
+  const columns=landscape?Math.max(2,Math.min(5,Math.round(width/555))):
+    portrait&&albums.length<=4?(albums.length===2&&ratio<.66?1:2):3;
+  const single=albums.length===1;
+  const pages=[];
+  let next=0;
+  while(next<albums.length){
+   const count=portrait&&!next?(albums.length%columns||columns):Math.min(columns,albums.length-next);
+   const cols=single?1:count;
+   const margin=width*.067,gap=46;
+   const cardWidth=(width-margin*2-gap*(cols-1))/cols;
+   const horizontal=landscape&&count===1;
+   const stacked=portrait&&albums.length>1&&albums.length<=4;
+   const maxSize=stacked?(count===1?Math.min(590,limit*.36):Math.min(500,limit*.31)):720;
+   const size=horizontal?Math.min(limit*.86,width*.4):Math.min(maxSize,cardWidth,limit*.59);
+   const cells=[];
+   let rowHeight=0;
+   for(let j=0;j<count;j++){
+    const i=next+j,a=albums[i],blocks=[];
+    const textWidth=horizontal?width-size-2*margin-80:cardWidth;
+    let y=horizontal?0:size+22;
+    const fontScale=single||cols===1?1.15:1;
+    function block(str,px,color,bold=false,space=8){
+     if(!str.trim())return;
+     const font=(bold?'bold ':'')+Math.round(px*fontScale)+'px '+(color==='muted'||color==='accent'?sans:serif);
+     const lines=wrap(c,str,textWidth,font),lineHeight=Math.round(px*1.5*fontScale);
+     blocks.push({lines,y,font,lineHeight,color});y+=lines.length*lineHeight+space
+    }
+    block(String(i+1).padStart(2,'0')+(i===0&&caption?'   /   '+caption:''),23,'accent');
+    block(a.title,single?50:36,'ink',true);
+    block(a.artist,28,'muted');
+    block(a.note,single?31:26,'ink',false,0);
+    const cx=margin+(cardWidth+gap)*j+(horizontal?size:cardWidth)/2;
+    const h=horizontal?Math.max(size,y):y;
+    const textX=horizontal?width-margin-textWidth/2:cx;
+    if(horizontal)blocks.forEach(b=>b.y+=(h-y)/2);
+    cells.push({cx,textX,size,blocks,height:h,offset:horizontal?(h-size)/2:0,image:images[i],album:a});
+    rowHeight=Math.max(rowHeight,h)
    }
-   for(const b of blocks){
-    c.font=b.font;c.fillStyle=t[b.color];
-    b.lines.forEach((line,i)=>c.fillText(line,cx,y+b.y+(i+.5)*b.lineHeight))
+   const last=pages.at(-1);
+   const row={cells,height:rowHeight};
+   if(!last||last.total+rowHeight+50>limit*1.25){
+    pages.push({width,height,total:rowHeight,rows:[row],start,limit})
+   }else{last.rows.push(row);last.total+=rowHeight+50}
+   next+=count
+  }
+  for(const page of pages){
+   const scale=Math.min(1,limit/page.total);
+   let top=start+Math.max(0,(limit-page.total*scale)/2);
+   for(const row of page.rows){
+    row.scale=scale;
+    row.top=top;top+=(row.height+50)*scale
    }
   }
+  return pages
  }
- return {themes,thumb,cover,layout,paint}
+ function placement(w,h,o){
+  const im=o.image;
+  const ih=im.height,iw=im.ratio?im.ratio*ih:im.width;
+  const scale=(o.fit==='contain'?Math.min(w/iw,h/ih):Math.max(w/iw,h/ih))*o.zoom;
+  const width=iw*scale,height=ih*scale;
+  return {x:(w-width)*o.x,y:(h-height)*o.y,width,height}
+ }
+ function darkText(color){
+  const v=color.slice(1).match(/../g).map(n=>parseInt(n,16));
+  return v[0]*.299+v[1]*.587+v[2]*.114<150
+ }
+ function paint(canvas,page,index,o={}){
+  const w=page.width||1200,h=page.height,preset=themes[index]||themes[0];
+  const t=o.ink?{...preset,ink:o.ink,muted:o.ink,accent:o.ink}:preset;
+  const scale=Math.min(1,8000/Math.max(w,h),Math.sqrt(12500000/(h*w)));
+  canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+  const c=canvas.getContext('2d');c.scale(scale,scale);
+  if(o.image){
+   const r=placement(w,h,o);
+   const dark=darkText(t.ink);
+   c.fillStyle=dark?'#f5f1e8':'#1c2930';c.fillRect(0,0,w,h);
+   c.drawImage(o.image,r.x,r.y,r.width,r.height);
+   c.globalAlpha=o.veil;c.fillStyle=dark?'#fffaf1':'#101a21';c.fillRect(0,0,w,h);c.globalAlpha=1
+  }else{
+   background(c,index,h);
+   if(o.ink&&darkText(o.ink)!==darkText(preset.ink)){
+    c.fillStyle=darkText(o.ink)?'#fffaf1a6':'#101a21a6';c.fillRect(0,0,w,h)
+   }
+  }
+  function fitted(text,x,y,px,family,limit,bold){
+   c.font=bold+' '+px+'px '+family;
+   const shrink=Math.min(1,limit/Math.max(1,c.measureText(text).width));
+   c.font=bold+' '+(px*shrink)+'px '+family;
+   c.fillText(text,x,y)
+  }
+  const ratioH=page.start?page.start/315:1;
+  c.textBaseline='middle';c.textAlign='left';c.fillStyle=t.ink;
+  const label=o.label??'听见 / ALBUM NOTES',title=o.title??'年度选辑',year=o.year??'2026';
+  const tx=w*.072,tw=o.image?w-tx*2:650;
+  fitted(label,tx,85*ratioH,29,sans,tw,'600');
+  c.font='italic 68px Georgia, serif';
+  const yearWidth=year?Math.min(tw*.37,c.measureText(year).width):0;
+  const maxTitle=tw-yearWidth-(year?34:0);
+  fitted(title,tx,186*ratioH,84*ratioH,serif,maxTitle,'bold');
+  const titleWidth=c.measureText(title).width;
+  if(year)fitted(year,tx+titleWidth+(title?34:0),191*ratioH,68*ratioH,serif,yearWidth,'italic');
+  c.fillStyle=t.ink+'65';c.fillRect(tx,267*ratioH,w-tx*2,2);
+  c.textAlign='center';
+  for(const row of page.rows){
+   c.save();
+   const factor=row.scale||1;
+   c.translate(w*(1-factor)/2,row.top);c.scale(factor,factor);
+   for(const cell of row.cells){
+    const {cx,size,image,blocks}=cell;
+    const x=cx-size/2,y=cell.offset||0;
+    c.save();c.shadowColor='#0c1b2536';c.shadowBlur=26;c.shadowOffsetY=12;
+    c.fillStyle=t.paper;c.fillRect(x-6,y-6,size+12,size+12);c.restore();
+    if(image){
+     const ratio=size/Math.max(image.naturalWidth,image.naturalHeight);
+     const iw=image.naturalWidth*ratio,ih=image.naturalHeight*ratio;
+     c.drawImage(image,cx-iw/2,y+(size-ih)/2,iw,ih)
+    }else{
+     c.fillStyle=preset.muted;c.font='26px '+sans;c.fillText('暂无封面',cx,y+size/2)
+    }
+    for(const b of blocks){
+     c.font=b.font;c.fillStyle=t[b.color];
+     b.lines.forEach((line,i)=>c.fillText(line,cell.textX||cx,b.y+(i+.5)*b.lineHeight))
+    }
+   }
+   c.restore()
+  }
+ }
+ return {themes,thumb,cover,layout,paint,customLayout,placement,darkText,background}
 }

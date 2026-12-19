@@ -61,17 +61,32 @@ function validate(arr){
  return arr.map(normalize)
 }
 let caption='本期首推';
+const defaults={label:'听见 / ALBUM NOTES',year:'2026',title:'年度选辑',ink:''};
+let design={...defaults};
+const markUse=engagement();
+function heading(){
+ const [name,...sub]=design.label.split('/');
+ $('brandText').textContent=name.trim();
+ $('brandSub').textContent=sub.join('/').trim();
+ $('introText').textContent=[design.year,design.title].filter(Boolean).join('　 /　 ')||'编辑标题'
+}
 picks=window.INITIAL_ALBUMS.map(normalize);
 function restore(data,ask){
  const albums=validate(Array.isArray(data)?data:data.albums);
  if(ask&&!confirm('用备份中的 '+albums.length+' 张专辑替换当前清单？'))return;
  picks=albums;
  caption=typeof data.caption==='string'?data.caption.slice(0,36):'本期首推';
+ design={...defaults};
+ for(const [k,max] of Object.entries({label:40,year:10,title:28})){
+  if(typeof data.design?.[k]==='string')design[k]=data.design[k].slice(0,max)
+ }
+ if(typeof data.design?.ink==='string'&&/^#[\da-f]{6}$/i.test(data.design.ink))design.ink=data.design.ink;
  if(ask)save()
 }
-function snapshot(){return {caption,albums:picks}}
+function snapshot(){return {caption,design,albums:picks}}
 try{const saved=localStorage.getItem(key);if(saved)restore(JSON.parse(saved),false)}catch{$('status').textContent='暂时无法读取本机草稿，可导入备份。'}
 function persist(){
+ markUse();
  try{localStorage.setItem(key,JSON.stringify(snapshot()));$('status').textContent=''}
  catch{$('status').textContent='无法保存到本机，请下载清单备份。'}
 }
@@ -108,6 +123,7 @@ function art(a){
  return box
 }
 function render(){
+ heading();
  const a=picks[0], feature=$('feature');feature.replaceChildren();feature.hidden=!a;
  if(a){
   const copy=el('article'),play=listen('',a.trackUrl,a.trackTitle,'play',sampleFor(a)),s=el('span',a.trackTitle);
@@ -307,35 +323,192 @@ $('file').onchange=async e=>{
  catch{$('status').textContent='文件格式有误，当前清单已保留。'}finally{e.target.value=''}
 };
 function htmlPage(){
- const main=el('main');main.append(el('h2','听见　/　2026 年度选辑'));
+ const main=el('main'),title=[design.year,design.title].filter(Boolean).join(' / ');
+ const pageTitle=el('title',[design.label,title].filter(Boolean).join(' · ')||'音乐选辑');
+ const t=posters.themes[theme],color=ink();
+ const paper=posters.darkText(color)===posters.darkText(t.ink)?t.paper:(posters.darkText(color)?'#fffaf1':'#101a21');
+ main.append(el('small',design.label),el('h1',title));
  picks.forEach((a,i)=>{
   const row=el('article','','row'),m=el('div','','meta');m.append(el('small',String(i+1).padStart(2,'0')+'　'+(i===0&&caption?caption+'　·　':'')+a.artist),el('h2',a.title),el('p',a.note),listen('▶　'+a.trackTitle,a.trackUrl,a.trackTitle,'listen',sampleFor(a)),link('打开专辑 ↗',a.albumUrl));row.append(art(a),m);main.append(row)
  });
- return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>听见 · 2026</title><style>body{max-width:780px;margin:auto;padding:36px 6%;background:#f6f5ee;color:#183f34;font:16px/1.7 system-ui}.row{border-top:1px solid #bdcec2;padding:26px 0;overflow-wrap:anywhere;display:flow-root}h2{margin:5px 0 20px}.art{float:right;margin:0 0 10px 10px;display:grid;place-items:center;width:88px;height:88px;color:#415d53;background:#e5e9e1;border-radius:6px;font-size:12px;position:relative;overflow:hidden}.art img{position:absolute;width:100%;height:100%;object-fit:contain}button.listen{cursor:pointer;border:0;font:inherit}a,button.listen{display:inline-block;background:#17463a;color:white;padding:8px 13px;border-radius:8px;text-decoration:none;margin:4px 9px 0 0}a+a,button+a{color:#164537;background:transparent}p{white-space:pre-wrap}</style></head><body>'+main.outerHTML+'<script>('+createPlayer.toString()+')();</script></body></html>'
+ return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+pageTitle.outerHTML+'<style>body{max-width:780px;margin:auto;padding:36px 6%;background:'+paper+';color:'+color+';overflow-wrap:anywhere;font:16px/1.7 system-ui}.row{border-top:1px solid #bdcec2;padding:26px 0;overflow-wrap:anywhere;display:flow-root}h2{margin:5px 0 20px}.art{float:right;margin:0 0 10px 10px;display:grid;place-items:center;width:88px;height:88px;color:#415d53;background:#e5e9e1;border-radius:6px;font-size:12px;position:relative;overflow:hidden}.art img{position:absolute;width:100%;height:100%;object-fit:contain}button.listen{cursor:pointer;border:0;font:inherit}a,button.listen{display:inline-block;background:#17463a;color:white;padding:8px 13px;border-radius:8px;text-decoration:none;margin:4px 9px 0 0}a+a,button+a{color:inherit;background:transparent}p{white-space:pre-wrap}h1{font: bold 32px/1.4 Georgia,SimSun,serif;margin:.4em 0 1em}'+htmlBackground()+'</style></head><body>'+main.outerHTML+'<script>('+createPlayer.toString()+')();</script></body></html>'
 }
 const posters=albumPosters();
 let sheets=[],sheetIndex=0,theme=0,asImage=true,revision=0,missing=0;
 function showSheet(){
  const ready=sheets.length>0;
- $('downloadShare').disabled=asImage&&!ready;
+ $('downloadShare').disabled=loadingPhoto||(asImage&&!ready);
  $('downloadShare').textContent=asImage?(sheets.length>1?'下载当前图片':'下载图片'):'下载网页';
  $('paperSettings').hidden=!asImage;$('pageSettings').hidden=asImage;
  $('poster').hidden=!asImage||!ready;$('pageDemo').hidden=asImage;
  $('asPng').setAttribute('aria-pressed',String(asImage));$('asHtml').setAttribute('aria-pressed',String(!asImage));
  $('busy').hidden=!asImage||ready;
  $('exportError').textContent='';
- if(!asImage||!ready)return;
- posters.paint($('poster'),sheets[sheetIndex],theme);
+ $('ratioField').hidden=!asImage;
+ $('embedNote').hidden=!photoActive;
+ $('dragTip').textContent=asImage?'放大或更换比例后可拖动取景':'切至图片预览可拖动取景';
+ if(!asImage){$('pageDemo').srcdoc=htmlPage().split('<script>')[0]+'</body></html>';return}
+ if(!ready)return;
+ posters.paint($('poster'),sheets[sheetIndex],theme,options());
  $('paging').hidden=sheets.length===1;
  $('prevSheet').disabled=sheetIndex===0;$('nextSheet').disabled=sheetIndex===sheets.length-1;
  $('sheet').textContent=(sheetIndex+1)+' / '+sheets.length;
  $('dimensions').textContent=$('poster').width+' × '+$('poster').height+' px'+(sheets.length>1?' · 请逐张下载':'');
  if(missing)$('exportError').textContent=missing+' 张封面无法导出，图片会留出占位。可关闭重试或更换图片链接。'
 }
+let photos=null,photoActive=false,loadingPhoto=false,photoVersion=0;
+let zoom=1,veil=.38,cropX=.5,cropY=.5,fit='cover',shape='auto',drag=null;
+let images=[],frame=0;
+function ink(){
+ return design.ink||(photoActive?'#fffaf0':posters.themes[theme].ink)
+}
+function options(){
+ return {...design,ink:design.ink||(photoActive?'#fffaf0':''),image:photoActive?photos:null,
+  fit,zoom,x:cropX,y:cropY,veil}
+}
+function reflow(){
+ if(!images.length)return;
+ let ratio=0;
+ if(photoActive&&shape!=='auto')ratio=shape==='original'?photos.ratio:Number(shape);
+ sheets=posters.customLayout(picks,caption,images,ratio);
+ sheetIndex=Math.min(sheetIndex,sheets.length-1)
+}
+function drawLater(){
+ if(frame)return;
+ frame=requestAnimationFrame(()=>{frame=0;showSheet()})
+}
+function refreshTabs(){
+ $('autoInk').setAttribute('aria-pressed',String(!design.ink));
+ $('fontInk').value=ink();
+ for(const b of document.querySelectorAll('[data-ink]'))b.setAttribute('aria-pressed',String(b.dataset.ink===design.ink));
+ $('usePhoto').hidden=!photos;
+ $('usePhoto').setAttribute('aria-pressed',String(photoActive));
+ $('framing').hidden=!photoActive;
+ $('zoomRow').hidden=fit==='contain';
+ $('poster').className=photoActive?'movable':'';
+ $('choosePhoto').textContent=photos?'更换图片':'＋ 上传背景图片';
+ Array.from($('papers').children).forEach((b,k)=>b.setAttribute('aria-pressed',String(!photoActive&&k===theme)));
+}
+function textControls(){
+ for(const [id,k] of [['byline','label'],['edition','year'],['collection','title']]){
+  const field=$(id);
+  field.value=design[k];
+  field.oninput=()=>{design[k]=field.value;heading();persist();drawLater()}
+ }
+}
+function chooseInk(color){
+ design.ink=color;persist();refreshTabs();drawLater()
+}
+$('autoInk').onclick=()=>chooseInk('');
+$('fontInk').oninput=e=>chooseInk(e.target.value);
+for(const b of document.querySelectorAll('[data-ink]'))b.onclick=()=>chooseInk(b.dataset.ink);
+function resetCrop(){
+ cropX=cropY=.5;zoom=1;
+ $('zoom').value='100';$('zoomValue').textContent='100%';
+ drawLater()
+}
+function setPhoto(){
+ if(!photos)return;
+ photoActive=true;
+ refreshTabs();reflow();drawLater()
+}
+$('usePhoto').onclick=setPhoto;
+$('choosePhoto').onclick=()=>$('photoFile').click();
+$('photoFile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';
+ if(!file)return;
+ const stamp=++photoVersion;
+ loadingPhoto=false;
+ $('photoError').textContent='';
+ if(!/^image\/(png|jpeg|webp|avif)$/.test(file.type)||file.size>25*1024*1024){
+  $('photoError').textContent='请选择 25 MB 以内的 JPG、PNG、WebP 或 AVIF 图片。';showSheet();return
+ }
+ const tmp=URL.createObjectURL(file);
+ loadingPhoto=true;$('downloadShare').disabled=true;
+ try{
+  const img=new Image();img.src=tmp;await img.decode();
+  if(stamp!==photoVersion)return;
+  const w=img.naturalWidth,h=img.naturalHeight;
+  if(!w||!h)throw Error();
+  const canvas=el('canvas'),scale=Math.min(1,4096/Math.max(w,h),Math.sqrt(9000000/(w*h)));
+  canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+  const mini=el('canvas');mini.width=80;mini.height=80;
+  const side=Math.min(w,h);
+  mini.getContext('2d').drawImage(img,(w-side)/2,(h-side)/2,side,side,0,0,80,80);
+  $('miniPhoto').src=mini.toDataURL('image/jpeg',.8);
+  lastPhoto={};photos=canvas;
+  photos.ratio=w/h;
+  $('photoInfo').textContent=w+' × '+h+' px · 仅本机处理，关闭页面后需重新选择';
+  $('ratio').querySelector('[value=original]').disabled=w/h>4||w/h<.2;
+  shape='original';$('ratio').value=shape;fit='cover';$('fit').value=fit;
+  if(w/h>4||w/h<.2){
+   $('photoInfo').textContent+='。超长图已等比完整显示，可另选画幅。';
+   shape='auto';$('ratio').value='auto';fit='contain';$('fit').value=fit
+  }
+  resetCrop();setPhoto()
+ }catch{
+  if(stamp===photoVersion)$('photoError').textContent='无法读取图片，请尝试另一张 JPG 或 PNG。'
+ }finally{
+  URL.revokeObjectURL(tmp);
+  if(stamp===photoVersion){loadingPhoto=false;drawLater()}
+ }
+};
+$('fit').onchange=e=>{fit=e.target.value;refreshTabs();resetCrop()};
+$('ratio').onchange=e=>{shape=e.target.value;resetCrop();reflow()};
+$('zoom').oninput=e=>{zoom=Number(e.target.value)/100;$('zoomValue').textContent=e.target.value+'%';drawLater()};
+$('veil').oninput=e=>{veil=Number(e.target.value)/100;$('veilValue').textContent=e.target.value+'%';drawLater()};
+$('resetCrop').onclick=resetCrop;
+const surface=$('poster');
+surface.onpointerdown=e=>{
+ if(!photoActive||!sheets.length||e.button!==0)return;
+ const page=sheets[sheetIndex],w=page.width||1200,h=page.height;
+ const r=posters.placement(w,h,options());
+ const rect=surface.getBoundingClientRect();
+ drag={id:e.pointerId,px:e.clientX,py:e.clientY,x:cropX,y:cropY,dx:(w-r.width)*rect.width/w,dy:(h-r.height)*rect.height/h};
+ surface.setPointerCapture(e.pointerId)
+};
+surface.onpointermove=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const clamp=v=>Math.min(1,Math.max(0,v));
+ if(Math.abs(drag.dx)>1)cropX=clamp(drag.x+(e.clientX-drag.px)/drag.dx);
+ if(Math.abs(drag.dy)>1)cropY=clamp(drag.y+(e.clientY-drag.py)/drag.dy);
+ drawLater()
+};
+surface.onlostpointercapture=()=>{drag=null};
+const backgrounds=new Map();
+let lastPhoto={};
+function htmlBackground(){
+ const dark=posters.darkText(ink());
+ const base='body::before{content:"";position:fixed;inset:0;z-index:-1;';
+ if(!photoActive){
+  if(!backgrounds.has(theme)){
+   const canvas=el('canvas');
+   if(!canvas.toDataURL)return '';
+   canvas.width=900;canvas.height=1125;
+   const ctx=canvas.getContext('2d');ctx.scale(.75,.75);
+   posters.background(ctx,theme,1500);
+   backgrounds.set(theme,canvas.toDataURL('image/jpeg',.86))
+  }
+  const opacity=dark===posters.darkText(posters.themes[theme].ink) ? .58 : .25;
+  return base+'background:url('+backgrounds.get(theme)+') right top / cover no-repeat;opacity:'+opacity+'}'
+ }
+ const style=src=>base+'background:'+(dark?'#fffaf1':'#101a21')+' url('+src+') '+(cropX*100)+'% '+(cropY*100)+'% / '+fit+' no-repeat;transform-origin:'+(cropX*100)+'% '+(cropY*100)+'%;transform:scale('+zoom+')}';
+ if(lastPhoto.image===photos&&lastPhoto.dark===dark&&lastPhoto.veil===veil)return style(lastPhoto.src);
+ // Embed a downsampled, flattened copy, without the original file's metadata.
+ const reduced=el('canvas'),factor=Math.min(1,1800/Math.max(photos.width,photos.height));
+ reduced.width=Math.max(1,Math.round(photos.width*factor));
+ reduced.height=Math.max(1,Math.round(photos.height*factor));
+ const c=reduced.getContext('2d');
+ c.fillStyle=dark?'#fffaf1':'#101a21';c.fillRect(0,0,reduced.width,reduced.height);
+ c.globalAlpha=1-veil;c.drawImage(photos,0,0,reduced.width,reduced.height);
+ const src=reduced.toDataURL('image/jpeg',.88);
+ lastPhoto={image:photos,veil,dark,src};
+ return style(src)
+}
 function setTheme(i){
- theme=i;
- Array.from($('papers').children).forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
- showSheet()
+ theme=i;photoActive=false;photoVersion++;loadingPhoto=false;
+ refreshTabs();reflow();showSheet()
 }
 function swatches(){
  if($('papers').children.length)return;
@@ -346,36 +519,43 @@ function swatches(){
  })
 }
 $('asPng').onclick=()=>{asImage=true;showSheet()};
-$('asHtml').onclick=()=>{asImage=false;$('pageDemo').srcdoc=htmlPage().split('<script>')[0]+'</body></html>';showSheet()};
+$('asHtml').onclick=()=>{asImage=false;showSheet()};
 $('prevSheet').onclick=()=>{if(sheetIndex>0){sheetIndex--;showSheet()}};
 $('nextSheet').onclick=()=>{if(sheetIndex<sheets.length-1){sheetIndex++;showSheet()}};
 $('exitExport').onclick=()=>$('export').close();
-$('export').onclose=()=>{revision++;sheets=[];$('pageDemo').srcdoc='';$('poster').width=1};
+$('export').onclose=()=>{revision++;photoVersion++;loadingPhoto=false;images=[];sheets=[];cancelAnimationFrame(frame);frame=0;$('pageDemo').srcdoc='';$('poster').width=1};
 $('share').onclick=async()=>{
  if(!picks.length){start();return}
  player.stop();
  const stamp=++revision;
  sheets=[];sheetIndex=0;missing=0;asImage=true;
  $('dimensions').textContent='';$('paging').hidden=true;
- $('export').showModal();swatches();showSheet();
+ images=[];$('export').showModal();$('export').scrollTop=0;$('settings').scrollTop=0;
+ textControls();swatches();refreshTabs();showSheet();
  try{
-  const images=await Promise.all(picks.map(a=>posters.cover(a.coverUrl)));
+  const loaded=await Promise.all(picks.map(a=>posters.cover(a.coverUrl)));
   if(stamp!==revision)return;
+  images=loaded;
   missing=images.filter(i=>!i).length;
-  sheets=posters.layout(picks,caption,images);showSheet()
+  reflow();showSheet()
  }catch{
   if(stamp===revision&&asImage){$('busy').hidden=true;$('exportError').textContent='图片生成失败，请重新打开分享窗口或选择网页。'}
  }
 };
+$('editHeading').onclick=()=>{
+ $('share').click();
+ if(picks.length)$('byline').focus()
+};
 $('downloadShare').onclick=()=>{
- if(!asImage){download('听见-年度推荐.html',htmlPage(),'text/html');return}
+ if(frame){cancelAnimationFrame(frame);frame=0;showSheet()}
+ if(!asImage){download('听见-年度推荐.html',htmlPage(),'text/html');markUse();return}
  const suffix=sheets.length>1?'-'+(sheetIndex+1):'';
  const stamp=revision;
  const fail=()=>{$('exportError').textContent='图片导出失败，请重试或选择网页。'};
  try{
   $('poster').toBlob(blob=>{
    if(stamp!==revision)return;
-   if(blob)download('听见-年度选辑'+suffix+'.png',blob,'image/png');else fail()
+   if(blob){download('听见-年度选辑'+suffix+'.png',blob,'image/png');markUse()}else fail()
   },'image/png')
  }catch{fail()}
 };

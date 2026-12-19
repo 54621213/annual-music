@@ -21,8 +21,8 @@ let handleClick,context;
 const saved=new Map(),exported=[];
 function boot(href="https://54621213.github.io/annual-music/"){
  const ids=Object.fromEntries([...read('index.html').matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new Tag('div')]));
- const ctx={document:{head:new Tag('head'),addEventListener(k,fn){if(k==='click')handleClick=fn},body:new Tag('body'),getElementById:k=>ids[k],createElement:t=>new Tag(t)},window:{},location:{hostname:'local',href},localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},confirm:()=>true,URL,AbortController,clearTimeout,Blob:class extends Blob{constructor(parts,o){super(parts,o);exported.push(parts.join(''))}},setTimeout:fn=>fn()};
- for(const file of ['catalog.js','albums.js','player.js','search.js','poster.js','app.js'])vm.runInNewContext(read(file),ctx);
+ const ctx={document:{querySelectorAll:()=>[],head:new Tag('head'),addEventListener(k,fn){if(k==='click')handleClick=fn},body:new Tag('body'),getElementById:k=>ids[k],createElement:t=>new Tag(t)},window:{},location:{hostname:'local',href},localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},confirm:()=>true,URL,AbortController,clearTimeout,Blob:class extends Blob{constructor(parts,o){super(parts,o);exported.push(parts.join(''))}},setTimeout:fn=>fn()};
+ for(const file of ['catalog.js','albums.js','player.js','search.js','poster.js','engage.js','app.js'])vm.runInNewContext(read(file),ctx);
  context=ctx;
  return ids
 }
@@ -192,3 +192,88 @@ async function verifyLookup(){
  console.log('OK NetEase priority, provider selection, track IDs, Apple Music fallback and restoration');
 }
 verifyLookup().then(checkAlbum).catch(e=>{console.error(e);process.exitCode=1});
+
+function checkDesign(){
+ const original=saved.get(key);
+ const design={label:'听雨 / NOTES',year:'一月',title:'窗边',ink:'#84392e'};
+ saved.set(key,JSON.stringify({albums:[firstAlbum],design}));
+ const custom=boot();
+ assert.equal(custom.brandText.textContent,'听雨');
+ assert.equal(custom.introText.textContent,'一月　 /　 窗边');
+ custom.asHtml.click();custom.downloadShare.click();
+ assert.match(exported.at(-1),/听雨 \/ NOTES/);
+ assert.match(exported.at(-1),/一月 \/ 窗边/);
+ assert.match(exported.at(-1),/color:#84392e/);
+ custom.backup.click();
+ assert.deepEqual(JSON.parse(exported.at(-1)).design,design);
+ saved.set(key,JSON.stringify({albums:[firstAlbum],design:{...design,title:'',ink:'unknown'}}));
+ const empty=boot();
+ assert.equal(empty.introText.textContent,'一月');
+ empty.asHtml.click();
+ assert.match(empty.pageDemo.srcdoc,/color:#153f38/);
+ saved.set(key,original);
+ for(const ratio of [.2,9/16,.75,1,4/3,16/9,4]){
+  for(const count of [1,2,3,4,5,9,12,30]){
+   const albums=Array.from({length:count},(_,i)=>({...firstAlbum,title:String(i),note:'乐'.repeat((i%5)*78)}));
+   const pages=poster.customLayout(albums,'首推',[],ratio);
+   const ordered=[];
+   for(const p of pages){
+    assert.ok(Math.abs(p.width/p.height-ratio)<.001);
+    let bottom=p.start;
+    for(const row of p.rows){
+     assert.ok(row.top>=bottom-.001);
+     bottom=row.top+row.height*row.scale;
+     assert.ok(bottom<=p.height-72+.001);
+     for(const cell of row.cells){
+      assert.ok(cell.cx-cell.size/2>=0&&cell.cx+cell.size/2<=p.width);
+      ordered.push(cell.album.title)
+     }
+    }
+   }
+   assert.deepEqual(ordered,albums.map(a=>a.title))
+  }
+ }
+ for(const [width,height] of [[1600,900],[720,1280],[2400,400],[300,3600]]){
+  for(const fit of ['cover','contain'])for(const x of [0,.5,1]){
+   const r=poster.placement(1200,1600,{image:{width,height},fit,zoom:fit==='cover'?1.25:1,x,y:1-x});
+   assert.ok(Math.abs(r.width/r.height-width/height)<1e-8);
+   assert.ok(fit==='contain'?r.width<=1200.01&&r.height<=1600.01:r.width>=1200&&r.height>=1600)
+  }
+ }
+ console.log('OK text, ink, backups, aspect ratio, fit, scaling and pagination');
+}
+checkDesign();
+async function checkSocial(){
+ const ui={},calls=[],visitor=new Map();
+ const ctx={location:{hostname:'54621213.github.io'},crypto:require('node:crypto').webcrypto,AbortSignal,
+  document:{getElementById:id=>ui[id]??=new Tag('div'),addEventListener(){}},setInterval(){},
+  navigator:{share:async()=>{throw {name:'AbortError'}}},
+  localStorage:{getItem:k=>visitor.get(k),setItem:(k,v)=>visitor.set(k,v)}};
+ const counters={version:0,likes:0,uses:0,shares:0,liked:false,used:false};
+ ctx.fetch=async(url,init)=>{
+  const input=JSON.parse(init.body||'{"action":"read"}');
+  calls.push(input);
+  if(input.action==='like'){counters.liked=input.value;counters.likes=+input.value}
+  if(input.action==='share')counters.shares++;
+  if(input.action==='use'){counters.used=true;counters.uses++}
+  counters.version++;
+  return {ok:true,json:async()=>({...counters})}
+ };
+ const use=vm.runInNewContext(read('engage.js')+'\nengagement()',ctx);
+ await ui.like.onclick();
+ assert.equal(ui.likes.textContent,'1');
+ await ui.like.onclick();
+ assert.equal(ui.likes.textContent,'0');
+ await ui.forward.onclick();
+ assert.equal(counters.shares,0);
+ delete ctx.navigator.share;
+ ctx.navigator.clipboard={writeText:async link=>assert.equal(link,'https://54621213.github.io/annual-music/')};
+ await ui.forward.onclick();
+ assert.equal(ui.shares.textContent,'1');
+ await Promise.all([use(),use()]);await use();
+ assert.equal(counters.uses,1);
+ assert.equal(visitor.size,1);
+ assert.ok(calls.slice(1).every(i=>i.visitor===calls[1].visitor));
+ console.log('OK like, unlike, share cancellation, clipboard and unique use with mocked network')
+}
+checkSocial().catch(e=>{console.error(e);process.exitCode=1});

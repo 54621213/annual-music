@@ -1,11 +1,22 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>听见 · 2026 年度专辑推荐</title><link rel="stylesheet" href="styles.css?v=cloud-7">
-<body><header><a href="#" class="brand">◉　听见 <small>ALBUM NOTES</small></a><button id="share">导出分享</button><button class="dark" id="add">＋ 添加专辑</button></header>
-<main><div class="intro"><span>2026　 /　 年度选辑</span></div>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>听见 · 2026 年度专辑推荐</title><link rel="stylesheet" href="styles.css?v=studio-8">
+<body><header><a href="#" class="brand">◉　<span id="brandText">听见</span> <small id="brandSub">ALBUM NOTES</small></a><button id="share">导出分享</button><button class="dark" id="add">＋ 添加专辑</button></header>
+<main><div class="intro"><button id="editHeading" title="修改署名、年份和标题"><span id="introText">2026　 /　 年度选辑</span>　✎</button></div>
 <div id="feature"></div>
 <section id="shelf"><h2>我的推荐</h2><input id="filter" placeholder="筛选已选专辑、歌手或歌曲" aria-label="筛选清单"></section><div id="rows"></div>
+<div class="community" aria-label="网站互动">
+ <div class="reactionBar">
+  <button id="like" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.6 12.6a5.6 5.6 0 0 1 7.9-7.9l.5.5.5-.5a5.6 5.6 0 0 1 7.9 7.9Z"/></svg><span id="likeLabel">点赞</span><b id="likes">—</b></button>
+  <button id="forward" title="分享网站链接，不含你的私人清单"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19c.4-7.6 4.2-11 11-11V3l8 8-8 8v-5c-5 0-8 1.6-11 5Z"/></svg>转发<b id="shares">—</b></button>
+ </div>
+ <div class="metrics"><b id="uses">—</b> 个浏览器编辑或导出过选辑
+  <details><summary>统计说明</summary><p>这是全站累计数据。同一个浏览器可点一次赞，再点取消。转发网站链接时，系统分享成功或复制链接成功各计一次，不代表对方已收到。使用量按编辑或导出过选辑的浏览器去重，换设备或清除数据可能重复计算。</p></details>
+ </div>
+ <input id="copyLink" aria-label="网站链接" readonly hidden>
+ <div id="socialMessage" role="status"></div>
+</div>
 <footer>
 <details class="transfer"><summary>换设备继续编辑</summary>
-<p>同一浏览器再次打开会自动恢复。换设备或清除浏览器数据前，请先下载备份，再在新设备上导入这个 JSON 文件。</p>
+<p>同一浏览器再次打开会自动恢复。换设备或清除浏览器数据前，请先下载备份，再在新设备上导入这个 JSON 文件。备份包含清单、封面文字和字体颜色，自选背景图需重新选择。</p>
 <button id="backup">下载清单备份</button><button id="load">从备份恢复</button>
 <input id="file" type="file" accept=".json,application/json" hidden></details>
 <span id="status" role="alert"></span></footer></main>
@@ -15,18 +26,52 @@
 <div class="formats" role="group" aria-label="分享格式">
 <button id="asPng" aria-pressed="true">图片 · PNG</button><button id="asHtml" aria-pressed="false">网页 · HTML</button>
 </div>
+<div class="previewPanel">
 <div id="stage">
 <canvas id="poster" width="1200" height="1500" aria-label="年度选辑图片预览"></canvas>
 <iframe id="pageDemo" title="网页预览" sandbox hidden></iframe>
 <span id="busy" role="status" hidden>正在准备封面…</span>
 </div>
-<div id="settings">
-<div id="paperSettings"><h3>选择背景</h3><div id="papers" role="group" aria-label="图片背景"></div>
+<div id="paperSettings">
 <div id="paging" hidden><button id="prevSheet" aria-label="上一张">‹</button><span id="sheet"></span><button id="nextSheet" aria-label="下一张">›</button></div>
 <p id="dimensions"></p></div>
-<div id="pageSettings" hidden><h3>可试听的分享网页</h3><p>下载后用浏览器打开 HTML 文件，即可浏览选辑和试听。预览仅展示排版，封面和试听需要联网。</p></div>
+<div id="pageSettings" hidden><p>HTML 可联网试听，预览仅展示排版。<span id="embedNote" hidden>文件内含完整背景图，取景范围会随屏幕调整。</span></p></div>
 <p id="exportError" role="status"></p>
 <button class="dark" id="downloadShare">下载图片</button>
+</div>
+<div id="settings">
+<div class="designBox">
+ <h3>封面文字</h3>
+ <label>署名行<input id="byline" maxlength="40" type="text" value="听见 / ALBUM NOTES" placeholder="听见 / ALBUM NOTES"></label>
+ <div class="titlePair">
+  <label>年份<input id="edition" maxlength="10" value="2026" placeholder="年份"></label>
+  <label>标题<input id="collection" maxlength="28" value="年度选辑" placeholder="年度选辑"></label>
+ </div>
+ <div class="colorRow"><span>字体颜色</span><button id="autoInk" aria-pressed="true">自动</button>
+  <button data-ink="#153f38" aria-label="松绿" style="--ink:#153f38"></button>
+  <button data-ink="#fffaf0" aria-label="米白" style="--ink:#fffaf0"></button>
+  <button data-ink="#84392e" aria-label="陶红" style="--ink:#84392e"></button>
+  <button data-ink="#18243d" aria-label="藏蓝" style="--ink:#18243d"></button>
+  <label class="inkWheel" title="自定义字体颜色"><input id="fontInk" aria-label="自定义字体颜色" type="color" value="#153f38"></label>
+ </div>
+</div>
+<div class="backdropBox">
+ <h3>选择背景</h3><div id="papers" role="group" aria-label="图片背景"></div>
+ <div class="photoBar">
+  <button id="choosePhoto">＋ 上传背景图片</button>
+  <input type="file" id="photoFile" accept="image/png,image/jpeg,image/webp,image/avif" hidden>
+  <button id="usePhoto" hidden aria-pressed="false"><img id="miniPhoto" alt="">我的背景</button>
+ </div>
+ <small id="photoInfo">仅本机处理 · JPG / PNG / WebP / AVIF · 最大 25 MB</small>
+ <div id="framing" hidden>
+  <div class="fitRow"><label>图片适配<select id="fit"><option value="cover">等比铺满</option><option value="contain">显示完整图片</option></select></label>
+  <label id="ratioField">海报比例<select id="ratio"><option value="auto">自动排版</option><option value="original">跟随原图比例</option><option value="1">方形 1∶1</option><option value="0.75">竖版 3∶4</option><option value="0.5625">竖版 9∶16</option><option value="1.333333">横版 4∶3</option><option value="1.777778">横版 16∶9</option></select></label></div>
+  <div id="zoomRow"><label>缩放<input id="zoom" type="range" min="100" max="350" step="1" value="100"><output id="zoomValue">100%</output></label></div>
+  <label>蒙层<input id="veil" type="range" min="0" max="90" value="38"><output id="veilValue">38%</output></label>
+  <div class="resetLine"><small id="dragTip">拖动预览调整取景</small><button id="resetCrop">重置取景</button></div>
+ </div>
+</div>
+<p id="photoError" role="alert"></p>
 </div></div></dialog>
 <dialog id="edit" aria-labelledby="heading"><div class="line"><div id="editArt"></div><h2 id="heading">挑一张专辑</h2><button id="close" aria-label="关闭">✕</button></div>
 <div id="pick"><form id="search"><input id="query" type="search" autocomplete="off" aria-controls="choices" maxlength="160" placeholder="输入歌手或专辑名" aria-label="搜索候选专辑"><button class="dark">搜索</button></form>
@@ -44,4 +89,4 @@
 <label class="wide">推荐语<textarea id="note" rows="2" maxlength="320" placeholder="想把这张专辑推荐给谁？"></textarea></label>
 <details class="wide"><summary>调整封面、发行日期和风格</summary><label>封面图片链接<input id="coverUrl" type="url" placeholder="https://"></label><label>发行日期<input id="releaseDate" type="date"></label><label>风格（选填）<input id="genre" maxlength="40"></label></details></div>
 <div class="save"><div id="inlinePlayer"></div><span id="preview"></span><button class="dark" id="submit">加入推荐</button></div><span id="err" role="alert"></span></form></dialog>
-<script src="catalog.js?v=albums-4"></script><script src="albums.js"></script><script src="player.js?v=share-3"></script><script src="search.js?v=cloud-7"></script><script src="poster.js?v=share-3"></script><script src="app.js?v=cloud-7"></script></body></html>
+<script src="catalog.js?v=albums-4"></script><script src="albums.js"></script><script src="player.js?v=share-3"></script><script src="search.js?v=cloud-7"></script><script src="poster.js?v=studio-8"></script><script src="engage.js?v=studio-8"></script><script src="app.js?v=studio-8"></script></body></html>
