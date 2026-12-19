@@ -46,11 +46,11 @@ class Handler(BaseHTTPRequestHandler):
             mime='application/json'
         else:
             name=u.path[1:] or 'index.html'
-            if name not in ['app.js','engage.js','player.js','search.js','poster.js','catalog.js','albums.js','styles.css','index.html']:return self.send_error(404)
+            if name not in ['editor-qr.png','app.js','engage.js','player.js','search.js','poster.js','catalog.js','albums.js','styles.css','index.html']:return self.send_error(404)
             body=(ROOT/name).read_bytes()
-            mime={'js':'text/javascript','html':'text/html','css':'text/css'}[name.split('.')[-1]]
+            mime={'png':'image/png','js':'text/javascript','html':'text/html','css':'text/css'}[name.split('.')[-1]]
         self.send_response(200)
-        self.send_header('Content-Type',mime+'; charset=utf-8')
+        self.send_header('Content-Type',mime if mime.startswith('image/') else mime+'; charset=utf-8')
         self.send_header('Content-Length',str(len(body)))
         self.end_headers()
         self.wfile.write(body)

@@ -52,35 +52,71 @@ function engagement(){
   catch{message('点赞未能确认，请稍后重试。')}
   finally{$('like').disabled=false}
  };
- async function shared(text){
-  message(text);
+ const panel=$('linkPanel'),field=$('copyLink'),manual=$('manualCaption');
+ const caption='今年有哪些专辑值得一听？用「听见」做一张年度音乐海报，分享喜欢的歌。\n'+link;
+ const payload={title:'听见 · 年度音乐选辑',url:link};
+ const status=text=>$('linkStatus').textContent=text;
+ let pending=false;
+ async function shared(){
   if(local)return;
   const event=token();
   try{await request('share',{event})}
-  catch{
-   try{await request('share',{event})}catch{}
+  catch{try{await request('share',{event})}catch{}}
+ }
+ function select(input){
+  input.focus();input.select();input.setSelectionRange(0,input.value.length)
+ }
+ field.onclick=()=>select(field);
+ manual.onclick=()=>select(manual);
+ $('closeLink').onclick=()=>panel.close();
+ $('forward').onclick=()=>{
+  field.value=link;manual.value=caption;manual.hidden=true;
+  message('');status('');
+  $('nativeShare').hidden=typeof navigator.share!=='function'||
+    (typeof navigator.canShare==='function'&&!navigator.canShare(payload));
+  panel.showModal()
+ };
+ function busy(value){
+  pending=value;
+  for(const id of ['copyUrl','copyCaption','nativeShare'])$(id).disabled=value
+ }
+ async function copy(withCaption){
+  if(pending)return;
+  busy(true);
+  status('');manual.hidden=true;
+  const input=withCaption?manual:field;
+  try{
+   await navigator.clipboard.writeText(input.value);
+  }catch{
+   busy(false);
+   input.hidden=false;select(input);
+   status('已选中'+(withCaption?'文案和链接':'网址')+'，请长按复制或按 Ctrl / ⌘ + C。');
+   return
+  }
+  busy(false);
+  status(withCaption?'文案和链接已复制，可粘贴到抖音。':'链接已复制，可粘贴到微信、QQ 或抖音。');
+  return shared()
+ }
+ $('copyUrl').onclick=()=>copy(false);
+ $('copyCaption').onclick=()=>copy(true);
+ for(const input of [field,manual]){
+  input.oncopy=e=>{
+   if(pending||!e.isTrusted||input.selectionStart!==0||input.selectionEnd!==input.value.length)return;
+   status('已复制，可粘贴到聊天窗口。');
+   shared()
   }
  }
- $('forward').onclick=async()=>{
-  const b=$('forward');
-  b.disabled=true;$('copyLink').hidden=true;message('');
+ $('nativeShare').onclick=async()=>{
+  if(pending)return;
+  busy(true);status('');manual.hidden=true;
   try{
-   if(navigator.share){
-    try{
-     await navigator.share({title:'听见 · 年度选辑',text:'挑选喜欢的专辑，制作自己的年度音乐榜单。',url:link});
-     await shared('已通过系统分享网站链接。');return
-    }catch(e){if(e.name==='AbortError')return}
-   }
-   try{
-    await navigator.clipboard.writeText(link);
-    await shared('网站链接已复制，可粘贴给朋友。')
-   }catch{
-    const field=$('copyLink');
-    field.value=link;field.hidden=false;field.select();
-    message('请选择并复制网站链接。');
-    field.oncopy=()=>{field.oncopy=null;shared('已复制网站链接。')}
-   }
-  }finally{b.disabled=false}
+   await navigator.share(payload)
+  }catch(e){
+   status(e.name==='AbortError'?'已取消，可直接复制链接。':'无法打开分享菜单，请复制链接。');
+   return
+  }finally{busy(false)}
+  status('如未看到目标应用，请复制链接后粘贴。');
+  return shared()
  };
  if(!local){
   refresh();

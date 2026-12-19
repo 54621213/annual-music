@@ -11,8 +11,10 @@ class Tag{
  closest(sel){if(sel==='dialog')return this.modal;return this['data-song']?this:null}
  querySelector(){return this.slot}
  focus(){}
- showModal(){}
- close(){}
+ showModal(){this.open=true}
+ close(){this.open=false}
+ select(){this.setSelectionRange(0,this.value.length)}
+ setSelectionRange(start,end){this.selectionStart=start;this.selectionEnd=end}
  remove(){this.removed=true}
  click(){if(this.onclick)this.onclick(); if(this["data-song"]) handleClick({target:this})}
  get outerHTML(){return '<'+this.tag+'>'+(this.textContent||'')+this.children.map(e=>e.outerHTML).join('')+'</'+this.tag+'>'}
@@ -286,12 +288,42 @@ async function checkSocial(){
  assert.equal(ui.likes.textContent,'1');
  await ui.like.onclick();
  assert.equal(ui.likes.textContent,'0');
- await ui.forward.onclick();
+ const site='https://54621213.github.io/annual-music/';
+ ui.forward.click();
+ assert.equal(ui.linkPanel.open,true);
+ assert.equal(ui.copyLink.value,site);
+ assert.equal(ui.nativeShare.hidden,false);
  assert.equal(counters.shares,0);
+ await ui.nativeShare.onclick();
+ assert.match(ui.linkStatus.textContent,/取消/);
+ assert.equal(counters.shares,0);
+ ui.closeLink.click();
+ assert.equal(ui.linkPanel.open,false);
  delete ctx.navigator.share;
- ctx.navigator.clipboard={writeText:async link=>assert.equal(link,'https://54621213.github.io/annual-music/')};
- await ui.forward.onclick();
+ ui.forward.click();
+ assert.equal(ui.nativeShare.hidden,true);
+ let copied='';
+ ctx.navigator.clipboard={writeText:async text=>{copied=text}};
+ await ui.copyUrl.onclick();
+ assert.equal(copied,site);
  assert.equal(ui.shares.textContent,'1');
+ await ui.copyCaption.onclick();
+ assert.ok(copied.endsWith(site)&&copied.length>site.length);
+ assert.equal(ui.shares.textContent,'2');
+ ctx.navigator.clipboard.writeText=async()=>{throw Error('permission')};
+ await ui.copyUrl.onclick();
+ assert.equal(ui.copyLink.selectionEnd,site.length);
+ assert.match(ui.linkStatus.textContent,/选中/);
+ await ui.copyCaption.onclick();
+ assert.equal(ui.manualCaption.hidden,false);
+ assert.equal(ui.manualCaption.selectionEnd,copied.length);
+ assert.equal(counters.shares,2);
+ ctx.navigator.share=async payload=>assert.equal(payload.url,site);
+ ui.forward.click();
+ await ui.nativeShare.onclick();
+ assert.equal(counters.shares,3);
+ assert.equal(ui.copyLink.value,site);
+ assert.equal(ui.manualCaption.hidden,true);
  await Promise.all([use(),use()]);await use();
  assert.equal(counters.uses,1);
  assert.equal(ui.uses,undefined);

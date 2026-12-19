@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>听见 · 年度音乐选辑</title><meta name="description" content="搜索专辑、选择试听曲、写下推荐理由，制作年度音乐海报或可试听的选辑网页。"><link rel="stylesheet" href="styles.css?v=edition-9">
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>听见 · 年度音乐选辑</title><meta name="description" content="搜索专辑、选择试听曲、写下推荐理由，制作年度音乐海报或可试听的选辑网页。"><link rel="stylesheet" href="styles.css?v=links-10">
 <body><header><a href="#" class="brand">◉　<span id="brandText">听见</span> <small id="brandSub">ALBUM NOTES</small></a><button id="share" hidden>导出分享</button><button class="dark" id="add">＋ 添加专辑</button></header>
 <main><div class="intro"><button id="editHeading" title="修改署名、年份和标题"><span id="introText">2026　 /　 年度选辑</span><span aria-hidden="true">　✎</span></button></div>
 <div id="welcome" hidden>
@@ -31,9 +31,8 @@
 <div class="community" aria-label="网站互动">
  <div class="reactionBar">
   <button id="like" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.6 12.6a5.6 5.6 0 0 1 7.9-7.9l.5.5.5-.5a5.6 5.6 0 0 1 7.9 7.9Z"/></svg><span id="likeLabel">点赞</span><b id="likes">—</b></button>
-  <button id="forward" title="分享编辑器链接"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19c.4-7.6 4.2-11 11-11V3l8 8-8 8v-5c-5 0-8 1.6-11 5Z"/></svg>转发<b id="shares">—</b></button>
+  <button id="forward" aria-haspopup="dialog" aria-controls="linkPanel" title="分享编辑器链接"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19c.4-7.6 4.2-11 11-11V3l8 8-8 8v-5c-5 0-8 1.6-11 5Z"/></svg>转发<b id="shares">—</b></button>
  </div>
- <input id="copyLink" aria-label="网站链接" readonly hidden>
  <div id="socialMessage" role="status"></div>
 </div>
 <footer>
@@ -42,6 +41,27 @@
 <button id="backup">下载清单备份</button><button id="load">从备份恢复</button>
 <input id="file" type="file" accept=".json,application/json" hidden></details>
 <span id="status" role="alert"></span></footer></main>
+<dialog id="linkPanel" aria-labelledby="linkTitle" aria-describedby="linkHint">
+ <div class="line"><h2 id="linkTitle">分享听见</h2><button id="closeLink" aria-label="关闭转发窗口">✕</button></div>
+ <p id="linkHint">分享的是选辑制作工具。要分享已选专辑，请用「导出分享」。</p>
+ <div class="linkRow">
+  <input id="copyLink" aria-label="网站链接" type="url" readonly spellcheck="false">
+  <button id="copyUrl" class="dark" autofocus>复制链接</button>
+ </div>
+ <div id="linkStatus" role="status" aria-live="polite"></div>
+ <div class="scanRow">
+  <img src="editor-qr.png" alt="听见网站二维码" width="164" height="164">
+  <div><h3>微信 / QQ</h3>
+   <p>用「扫一扫」打开网站，也可以把链接粘贴到聊天窗口。</p>
+   <a href="editor-qr.png" download="听见-网站二维码.png">保存二维码 ↓</a>
+  </div>
+ </div>
+ <div class="shareActions">
+  <button id="copyCaption">复制抖音分享文案</button>
+  <button id="nativeShare" hidden>选择其他应用 ↗</button>
+ </div>
+ <textarea id="manualCaption" aria-label="分享文案" rows="3" readonly hidden></textarea>
+</dialog>
 <dialog id="export" aria-labelledby="exportTitle">
 <div class="line"><h2 id="exportTitle">导出分享</h2><button id="exitExport" aria-label="关闭分享窗口">✕</button></div>
 <div class="exportBody">
@@ -111,4 +131,4 @@
 <label class="wide">推荐语<textarea id="note" rows="2" maxlength="320" placeholder="填写推荐理由（选填）"></textarea></label>
 <details class="wide"><summary>调整封面、发行日期和风格</summary><label>封面图片链接<input id="coverUrl" type="url" placeholder="https://"></label><label>发行日期<input id="releaseDate" type="date"></label><label>风格（选填）<input id="genre" maxlength="40"></label></details></div>
 <div class="save"><div id="inlinePlayer"></div><span id="preview"></span><button class="dark" id="submit">加入推荐</button></div><span id="err" role="alert"></span></form></dialog>
-<script src="catalog.js?v=edition-9"></script><script src="albums.js?v=edition-9"></script><script src="player.js?v=share-3"></script><script src="search.js?v=cloud-7"></script><script src="poster.js?v=edition-9"></script><script src="engage.js?v=edition-9"></script><script src="app.js?v=edition-9"></script></body></html>
+<script src="catalog.js?v=edition-9"></script><script src="albums.js?v=edition-9"></script><script src="player.js?v=share-3"></script><script src="search.js?v=cloud-7"></script><script src="poster.js?v=edition-9"></script><script src="engage.js?v=links-10"></script><script src="app.js?v=edition-9"></script></body></html>

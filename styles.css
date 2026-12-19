@@ -66,7 +66,6 @@ header button{flex:none}
 .reactionBar svg{height:19px;width:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 #like[aria-pressed=true]{background:#f8e7dd;border-color:#e6bbac;color:#963e2e}
 #like[aria-pressed=true] svg{fill:currentColor}
-#copyLink{margin:10px 0;width:100%}
 #socialMessage:not(:empty){margin:8px 0;color:#184d3d}
 /* Poster controls */
 #export{width:min(966px,96vw);padding:20px 24px 24px}
@@ -147,3 +146,28 @@ header button{flex:none}
  #welcome p{font-size:clamp(12px,3.7vw,15px)}
  #welcome h1{margin:12px 0}
 }
+/* Share the public editor */
+#linkPanel{width:min(500px,94vw);padding:24px}
+#closeLink{padding:4px 8px;border:0;font-size:18px}
+#linkPanel p{font-size:14px;color:#526a5e;line-height:1.65;margin:6px 0 14px}
+.linkRow,.shareActions,.scanRow{display:flex;align-items:center;gap:10px}
+#copyLink{flex:1;min-width:0;background:white;padding:11px 9px;font:14px/1.5 system-ui;user-select:all}
+#copyUrl{white-space:nowrap;padding-inline:14px}
+#linkStatus{color:#145347;font-size:13px;line-height:1.5;min-height:30px;padding-top:5px}
+.scanRow{border-radius:12px;background:#eaf0e7;padding:14px;gap:20px}
+.scanRow img{width:min(42%,164px);height:auto;border-radius:6px}
+.scanRow h3{font-size:17px;margin:0}
+.scanRow a{font-size:14px;text-decoration:underline;text-underline-offset:4px}
+.shareActions{margin-top:18px}
+.shareActions button{flex:1;padding:10px 4px}
+#manualCaption{font-size:14px;resize:none;margin:10px 0 0}
+@media(max-width:520px){
+ #linkPanel{padding:18px}
+ .linkRow{flex-direction:column;align-items:stretch;gap:7px}
+ #copyLink{font-size:clamp(12px,3.55vw,16px);width:100%;flex:auto}
+ .scanRow{padding:11px;gap:12px}
+ #linkPanel p{font-size:13px;margin-bottom:10px}
+ .shareActions{gap:7px}
+ .shareActions button{font-size:13px}
+}
+@media(max-width:355px){.shareActions{flex-direction:column;align-items:stretch}}

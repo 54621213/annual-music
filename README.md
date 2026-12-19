@@ -14,7 +14,7 @@
 | --- | --- |
 | PNG 海报 | 按专辑数量和文字长度排版，较长的清单可逐张下载。 |
 | HTML 网页 | 用浏览器打开即可浏览选辑。封面和试听需要联网。 |
-| 页底转发 | 分享编辑器网址，不包含清单内容。 |
+| 页底转发 | 复制编辑器链接或抖音分享文案，微信、QQ 也可扫码打开。链接不含清单内容。 |
 
 ### 背景图片
 
@@ -36,4 +36,4 @@
 
 使用 Python 3.10 或更新版本运行 `python server.py`，访问 <http://127.0.0.1:8769/>。使用 Node.js 22 或更新版本运行 `node test_editor.cjs` 验证搜索、编辑、试听、备份和导出。
 
-静态前端由 GitHub Pages 托管。`backend/` 使用 Vercel Node.js Functions 独立部署，提供专辑搜索、曲目查询与互动服务。部署时连接私有 Vercel Blob 存储，凭据仅在服务端配置。迁移站点时，同步更新 `search.js`、`engage.js` 及后端的来源配置。
+静态前端由 GitHub Pages 托管。`backend/` 使用 Vercel Node.js Functions 独立部署，提供专辑搜索、曲目查询与互动服务。部署时连接私有 Vercel Blob 存储，凭据仅在服务端配置。迁移站点时，重新生成指向公开编辑器网址的 editor-qr.png，并更新 `search.js`、`engage.js` 及后端的来源配置。
