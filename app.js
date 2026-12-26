@@ -397,7 +397,7 @@ function showSheet(){
  $('cardSettings').hidden=mode!=='cards';
  document.querySelector('.colorRow').hidden=mode==='cards';
  $('dragTip').textContent=mode==='png'?'放大或更换比例后可拖动取景':
-   mode==='cards'?'首张更大，其余等大；底色取自每张封面':'切至图片预览可拖动取景';
+   mode==='cards'?'首张略大，其余等大；底色取自每张封面':'切至图片预览可拖动取景';
  if(!image){$('pageDemo').srcdoc=htmlPage().split('<script>')[0]+'</body></html>';return}
  if(!ready)return;
  const extra={...design,caption,total:picks.length,palette:cardPalette,font:cardFont,pages:sheets.length};
