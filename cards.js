@@ -1,7 +1,7 @@
 // Vertical playlist strips: one horizontal card per album, stacked from top to bottom.
 // The same painter drives the on-screen preview and the downloaded PNG.
 function albumCards(){
- const W=1200,PAD=64,GAP=20,FIRST=304,ROW=248,HEAD=210,HEAD_MORE=132,FOOT=88,MAX=6900;
+ const W=1200,PAD=64,GAP=20,FIRST=304,ROW=248,HEAD=210,HEAD_MORE=132,FOOT=44,MAX=6900;
  // Ten patterned backdrops. Each one has a base colour, an accent used by its
  // hand-drawn motif, and a tiling texture so tall exports stay decorated.
  const palettes=[
@@ -286,20 +286,12 @@ function albumCards(){
   c.restore();
   const tx=x+s+(first?48:44),limit=w-s-(first?140:130);
   c.textAlign='left';c.textBaseline='middle';
-  const tag=String(index+1).padStart(2,'0')+(first&&o.caption?'   /   '+o.caption:'');
-  fitted(c,tag,tx,y+(first?40:36),first?19:18,limit,f.family,600,'#ffffffb8');
+  const tag=String(index+1).padStart(2,'0');
+  fitted(c,tag,tx,y+(first?44:40),first?24:22,limit,f.family,600,'#ffffffc4');
   const nameY=y+h*(first?.46:.44);
   fitted(c,row.title,tx,nameY,first?44:38,limit,f.family,f.weight,'#ffffff');
   fitted(c,row.artist,tx,nameY+(first?54:48),first?27:25,limit,f.family,400,'#ffffffcc');
   play(c,x+w-(first?80:72),y+h/2,first?22:20);
- }
- function footer(c,s,p,f,o){
-  c.fillStyle=p.rule;c.fillRect(PAD,s.height-FOOT+26,W-PAD*2,1);
-  c.textAlign='left';
-  fitted(c,o.label??'听见 / ALBUM NOTES',PAD,s.height-FOOT+56,20,500,f.family,500,p.dim);
-  c.textAlign='right';
-  fitted(c,(s.index+1)+' / '+(o.pages??1),W-PAD,s.height-FOOT+56,20,120,f.family,500,p.dim);
-  c.textAlign='left';
  }
  function paint(canvas,sheet,o={}){
   const p=palettes[o.palette||0]||palettes[0],f=fonts[o.font||0]||fonts[0];
@@ -309,7 +301,6 @@ function albumCards(){
   grain(c,sheet.width,sheet.height,p);
   header(c,sheet,p,f,o);
   for(const row of sheet.rows)strip(c,row,p,f,o);
-  footer(c,sheet,p,f,o);
  }
  function swatch(canvas,i){
   canvas.width=288;canvas.height=112;
