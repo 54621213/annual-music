@@ -171,3 +171,18 @@ header button{flex:none}
  .shareActions button{font-size:13px}
 }
 @media(max-width:355px){.shareActions{flex-direction:column;align-items:stretch}}
+/* Vertical playlist cards */
+.formats button{font-size:13px;white-space:nowrap;padding:9px 2px}
+#cardSettings{gap:10px}
+#cardSettings .designBox p{color:#526a5e;line-height:1.6;margin:4px 0 10px}
+#cardSettings h3:not(:first-child){margin-top:10px}
+#cardPapers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#cardPapers button{font-size:12px;padding:3px 2px;overflow:hidden;line-height:1.9}
+#cardPapers canvas{display:block;width:100%;border-radius:4px;margin-bottom:3px}
+#cardPapers button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #1d5143;border-color:#1d5143;font-weight:bold;background:#edf1e6}
+#cardFonts{display:flex;gap:6px;flex-wrap:wrap}
+#cardFonts button{flex:1;font-size:13px;padding:8px 4px;border-radius:20px}
+#cardFonts button[aria-pressed=true]{background:#194b40;color:#fff;border-color:#194b40}
+#stage.scrollable{display:block;overflow:auto;place-items:initial}
+#poster.cardSheet{max-height:none;max-width:100%;width:100%;height:auto}
+@media(max-width:740px){.formats button{font-size:12px;padding:8px 1px}}

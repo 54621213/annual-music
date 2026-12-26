@@ -376,23 +376,33 @@ function htmlPage(){
  });
  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+pageTitle.outerHTML+'<style>body{max-width:780px;margin:auto;padding:36px 6%;background:'+paper+';color:'+color+';overflow-wrap:anywhere;font:16px/1.7 system-ui}.row{border-top:1px solid #bdcec2;padding:26px 0;overflow-wrap:anywhere;display:flow-root}h2{margin:5px 0 20px}.art{float:right;margin:0 0 10px 10px;display:grid;place-items:center;width:88px;height:88px;color:#415d53;background:#e5e9e1;border-radius:6px;font-size:12px;position:relative;overflow:hidden}.art img{position:absolute;width:100%;height:100%;object-fit:contain}button.listen{cursor:pointer;border:0;font:inherit}a,button.listen{display:inline-block;background:#17463a;color:white;padding:8px 13px;border-radius:8px;text-decoration:none;margin:4px 9px 0 0}a+a,button+a{color:inherit;background:transparent}p{white-space:pre-wrap}h1{font: bold 32px/1.4 Georgia,SimSun,serif;margin:.4em 0 1em}'+htmlBackground()+'</style></head><body>'+main.outerHTML+'<script>('+createPlayer.toString()+')();</script></body></html>'
 }
-const posters=albumPosters();
-let sheets=[],sheetIndex=0,theme=0,asImage=true,revision=0,missing=0;
+const posters=albumPosters(),cards=albumCards();
+let sheets=[],sheetIndex=0,theme=0,mode='png',cardPalette=0,cardFont=0,revision=0,missing=0;
 function showSheet(){
- const ready=sheets.length>0;
- $('downloadShare').disabled=loadingPhoto||(asImage&&!ready);
- $('downloadShare').textContent=asImage?(sheets.length>1?'下载当前图片':'下载图片'):'下载网页';
- $('paperSettings').hidden=!asImage;$('pageSettings').hidden=asImage;
- $('poster').hidden=!asImage||!ready;$('pageDemo').hidden=asImage;
- $('asPng').setAttribute('aria-pressed',String(asImage));$('asHtml').setAttribute('aria-pressed',String(!asImage));
- $('busy').hidden=!asImage||ready;
+ const ready=sheets.length>0,image=mode!=='html';
+ $('downloadShare').disabled=loadingPhoto||(image&&!ready);
+ $('downloadShare').textContent=!image?'下载网页':(sheets.length>1?'下载当前图片':'下载图片');
+ $('paperSettings').hidden=!image;$('pageSettings').hidden=image;
+ $('poster').hidden=!image||!ready;$('pageDemo').hidden=image;
+ $('poster').className=photoActive&&mode==='png'?'movable':(image&&mode==='cards'?'cardSheet':'');
+ $('stage').classList.toggle('scrollable',image&&mode==='cards');
+ $('asPng').setAttribute('aria-pressed',String(mode==='png'));
+ $('asCards').setAttribute('aria-pressed',String(mode==='cards'));
+ $('asHtml').setAttribute('aria-pressed',String(mode==='html'));
+ $('busy').hidden=!image||ready;
  $('exportError').textContent='';
- $('ratioField').hidden=!asImage;
+ $('ratioField').hidden=mode!=='png';
  $('embedNote').hidden=!photoActive;
- $('dragTip').textContent=asImage?'放大或更换比例后可拖动取景':'切至图片预览可拖动取景';
- if(!asImage){$('pageDemo').srcdoc=htmlPage().split('<script>')[0]+'</body></html>';return}
+ document.querySelector('.backdropBox').hidden=mode==='cards';
+ $('cardSettings').hidden=mode!=='cards';
+ document.querySelector('.colorRow').hidden=mode==='cards';
+ $('dragTip').textContent=mode==='png'?'放大或更换比例后可拖动取景':
+   mode==='cards'?'首张更大，其余等大；底色取自每张封面':'切至图片预览可拖动取景';
+ if(!image){$('pageDemo').srcdoc=htmlPage().split('<script>')[0]+'</body></html>';return}
  if(!ready)return;
- posters.paint($('poster'),sheets[sheetIndex],theme,options());
+ const extra={...design,caption,total:picks.length,palette:cardPalette,font:cardFont,pages:sheets.length};
+ if(mode==='cards')cards.paint($('poster'),sheets[sheetIndex],extra);
+ else posters.paint($('poster'),sheets[sheetIndex],theme,options());
  $('paging').hidden=sheets.length===1;
  $('prevSheet').disabled=sheetIndex===0;$('nextSheet').disabled=sheetIndex===sheets.length-1;
  $('sheet').textContent=(sheetIndex+1)+' / '+sheets.length;
@@ -411,9 +421,13 @@ function options(){
 }
 function reflow(){
  if(!images.length)return;
- let ratio=0;
- if(photoActive&&shape!=='auto')ratio=shape==='original'?photos.ratio:Number(shape);
- sheets=posters.customLayout(picks,caption,images,ratio);
+ if(mode==='cards'){
+  sheets=cards.layout(picks,caption,images,{palette:cardPalette,font:cardFont});
+ }else{
+  let ratio=0;
+  if(photoActive&&shape!=='auto')ratio=shape==='original'?photos.ratio:Number(shape);
+  sheets=posters.customLayout(picks,caption,images,ratio);
+ }
  sheetIndex=Math.min(sheetIndex,sheets.length-1)
 }
 function drawLater(){
@@ -428,9 +442,11 @@ function refreshTabs(){
  $('usePhoto').setAttribute('aria-pressed',String(photoActive));
  $('framing').hidden=!photoActive;
  $('zoomRow').hidden=fit==='contain';
- $('poster').className=photoActive?'movable':'';
+ $('poster').className=photoActive&&mode==='png'?'movable':'';
  $('choosePhoto').textContent=photos?'更换图片':'＋ 上传背景图片';
  Array.from($('papers').children).forEach((b,k)=>b.setAttribute('aria-pressed',String(!photoActive&&k===theme)));
+ Array.from($('cardPapers').children).forEach((b,k)=>b.setAttribute('aria-pressed',String(k===cardPalette)));
+ Array.from($('cardFonts').children).forEach((b,k)=>b.setAttribute('aria-pressed',String(k===cardFont)));
 }
 function textControls(){
  for(const [id,k] of [['byline','label'],['edition','year'],['collection','title']]){
@@ -504,7 +520,7 @@ $('veil').oninput=e=>{veil=Number(e.target.value)/100;$('veilValue').textContent
 $('resetCrop').onclick=resetCrop;
 const surface=$('poster');
 surface.onpointerdown=e=>{
- if(!photoActive||!sheets.length||e.button!==0)return;
+ if(!photoActive||mode!=='png'||!sheets.length||e.button!==0)return;
  const page=sheets[sheetIndex],w=page.width||1200,h=page.height;
  const r=posters.placement(w,h,options());
  const rect=surface.getBoundingClientRect();
@@ -561,8 +577,26 @@ function swatches(){
   posters.thumb(canvas,i);b.append(canvas,el('span',t.name));$('papers').append(b)
  })
 }
-$('asPng').onclick=()=>{asImage=true;showSheet()};
-$('asHtml').onclick=()=>{asImage=false;showSheet()};
+function cardSwatches(){
+ if($('cardPapers').children.length)return;
+ cards.palettes.forEach((p,i)=>{
+  const b=button('',()=>{cardPalette=i;refreshTabs();drawLater()}),canvas=el('canvas');
+  b.setAttribute('aria-pressed',String(i===cardPalette));
+  cards.swatch(canvas,i);b.append(canvas,el('span',p.name));$('cardPapers').append(b)
+ });
+ cards.fonts.forEach((f,i)=>{
+  const b=button(f.name,()=>{cardFont=i;refreshTabs();drawLater()});
+  b.style.fontFamily=f.family;b.style.fontWeight=f.weight;
+  b.setAttribute('aria-pressed',String(i===cardFont));$('cardFonts').append(b)
+ });
+}
+function setMode(next){
+ mode=next;sheetIndex=0;
+ refreshTabs();reflow();drawLater();
+}
+$('asPng').onclick=()=>setMode('png');
+$('asCards').onclick=()=>setMode('cards');
+$('asHtml').onclick=()=>setMode('html');
 $('prevSheet').onclick=()=>{if(sheetIndex>0){sheetIndex--;showSheet()}};
 $('nextSheet').onclick=()=>{if(sheetIndex<sheets.length-1){sheetIndex++;showSheet()}};
 $('exitExport').onclick=()=>$('export').close();
@@ -571,10 +605,10 @@ $('share').onclick=async()=>{
  if(!picks.length){start();return}
  player.stop();
  const stamp=++revision;
- sheets=[];sheetIndex=0;missing=0;asImage=true;
+ sheets=[];sheetIndex=0;missing=0;mode='png';
  $('dimensions').textContent='';$('paging').hidden=true;
  images=[];$('export').showModal();$('export').scrollTop=0;$('settings').scrollTop=0;
- textControls();swatches();refreshTabs();showSheet();
+ textControls();swatches();cardSwatches();refreshTabs();showSheet();
  try{
   const loaded=await Promise.all(picks.map(a=>posters.cover(a.coverUrl)));
   if(stamp!==revision)return;
@@ -582,7 +616,7 @@ $('share').onclick=async()=>{
   missing=images.filter(i=>!i).length;
   reflow();showSheet()
  }catch{
-  if(stamp===revision&&asImage){$('busy').hidden=true;$('exportError').textContent='图片生成失败，请重新打开分享窗口或选择网页。'}
+  if(stamp===revision&&mode!=='html'){$('busy').hidden=true;$('exportError').textContent='图片生成失败，请重新打开分享窗口或选择网页。'}
  }
 };
 $('editHeading').onclick=()=>{
@@ -591,14 +625,14 @@ $('editHeading').onclick=()=>{
 };
 $('downloadShare').onclick=()=>{
  if(frame){cancelAnimationFrame(frame);frame=0;showSheet()}
- if(!asImage){download('听见-年度推荐.html',htmlPage(),'text/html');markUse();return}
+ if(mode==='html'){download('听见-年度推荐.html',htmlPage(),'text/html');markUse();return}
  const suffix=sheets.length>1?'-'+(sheetIndex+1):'';
  const stamp=revision;
  const fail=()=>{$('exportError').textContent='图片导出失败，请重试或选择网页。'};
  try{
   $('poster').toBlob(blob=>{
    if(stamp!==revision)return;
-   if(blob){download('听见-年度选辑'+suffix+'.png',blob,'image/png');markUse()}else fail()
+   if(blob){download((mode==='cards'?'听见-纵列歌单':'听见-年度选辑')+suffix+'.png',blob,'image/png');markUse()}else fail()
   },'image/png')
  }catch{fail()}
 };
